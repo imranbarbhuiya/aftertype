@@ -32,7 +32,7 @@ PROPER = {
 }
 
 
-def suffix_rules(tables, weights):
+def suffix_rules(tables, weights, vocab=VOCAB):
     # Group by the latest word, then check the older token IDs individually.
     by_word = defaultdict(list)
     defaults = []
@@ -40,10 +40,10 @@ def suffix_rules(tables, weights):
         rows = weights[f"pair{i}"]["values"]
         defaults.append(packed_weights(i, rows[0]))
         for key, row in zip(table, rows[1:], strict=True):
-            older, last = divmod(key, VOCAB)
-            query = f"style(--c6:{older % VOCAB})"
+            older, last = divmod(key, vocab)
+            query = f"style(--c6:{older % vocab})"
             if n == 3:
-                query += f" and style(--c5:{older // VOCAB})"
+                query += f" and style(--c5:{older // vocab})"
             by_word[last].append(f"@container {query}{{.step{{{packed_weights(i, row)}}}}}")
     # Each step must reset both tables, even if its parent found a match.
     yield ".step{" + "".join(defaults) + "}"

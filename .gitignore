@@ -7,3 +7,4 @@ check-sentences.html
 .ruff_cache/
 .wrangler/
 dist/
+check-stories.html
