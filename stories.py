@@ -1,0 +1,125 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["numpy==2.5.5"]
+# ///
+"""Train, evaluate and run the two-sentence Aftertype checkpoint."""
+
+import argparse
+import json
+import re
+from pathlib import Path
+
+import numpy as np
+
+import checkpoint
+from sentence.data import lookup
+from story import CONTEXT, LIMIT, MAX_CHARS, ORDERS, PAD, PERIOD, PROMPT, UNKNOWN, VOCAB
+from story.data import ROWS, SEED, dataset
+from train import adam, forward, initialize
+
+MODEL = Path("story/model.json")
+
+
+def fit(x, tables, epochs=2):
+    rng = np.random.default_rng(SEED)
+    p = initialize(rng, vocab=VOCAB, hidden=48, depth=5, rows=(ROWS + 1,) * len(ORDERS))
+    print(f"{sum(v.size for v in p.values()):,} parameters, {len(x):,} training tokens", flush=True)
+    update = adam(p)
+    batch_size = 1024
+    steps = (len(x) + batch_size - 1) // batch_size
+    for epoch in range(epochs):
+        order = rng.permutation(len(x))
+        for i in range(steps):
+            batch = x[order[i * batch_size : (i + 1) * batch_size]]
+            context = batch[:, :-1]
+            # Teach a fallback embedding for words outside the fixed vocabulary.
+            mask = rng.random(context.shape, dtype=np.float32) < 0.03
+            context[mask & (context > UNKNOWN)] = UNKNOWN
+            grads = forward(p, context, batch[:, -1], rng, suffixes=lookup(context, tables, VOCAB))
+            step = epoch * steps + i + 1
+            lr = 0.008 * min(1, (steps * epochs - step) / (steps * 0.8) + 0.07)
+            update(grads, lr, step)
+            if step % 1000 == 0:
+                print(f"{step:,} / {steps * epochs:,} steps", flush=True)
+    return p
+
+
+def evaluate(p, tables, train, test):
+    counts = np.zeros((VOCAB, VOCAB))
+    np.add.at(counts, (train[:, -2], train[:, -1]), 1)
+    gold = test[:, -1]
+    baseline = counts.argmax(1)[test[:, -2]]
+    hits, nll = 0, 0.0
+    for batch in np.array_split(test, 100):
+        x, target = batch[:, :-1], batch[:, -1]
+        y, _ = forward(p, x, suffixes=lookup(x, tables, VOCAB))
+        hits += (y.argmax(1) == target).sum()
+        nll -= np.log(y[np.arange(len(y)), target]).sum()
+    print(f"Bigram baseline: {sum(baseline == gold)}/{len(test)} ({(baseline == gold).mean():.2%})")
+    print(f"Model: {hits}/{len(test)} ({hits / len(test):.2%})")
+    print(f"Perplexity: {np.exp(nll / len(test)):.3f}")
+
+
+def tokenize(words, prompt):
+    if len(prompt) > MAX_CHARS or not re.fullmatch(PROMPT, prompt):
+        raise ValueError(
+            "Use up to 120 ASCII letters, spaces, commas or periods, including a token"
+        )
+    ids = {w: i for i, w in enumerate(words)}
+    return [ids.get(w, UNKNOWN) for w in re.findall(r"[a-z]+|\.", prompt.lower())][-CONTEXT:]
+
+
+def predict(p, tables, words, prompt, rank=1, heads=None):
+    if rank not in (1, 2, 3):
+        raise ValueError("Choose a rank from 1 to 3")
+    ids = tokenize(words, prompt)
+    trace = []
+    count = 0
+    for step in range(LIMIT):
+        x = np.array([([PAD] * CONTEXT + ids)[-CONTEXT:]], dtype=np.int32)
+        y, attention = forward(p, x, heads=heads, suffixes=lookup(x, tables, VOCAB))
+        scores = y[0].copy()
+        scores[[PAD, UNKNOWN]] = -np.inf
+        winner = int(np.argsort(-scores, kind="stable")[rank - 1 if step == 0 else 0])
+        trace.append((winner, y[0], attention[0]))
+        ids.append(winner)
+        count += winner == PERIOD
+        if count == 2:
+            break
+    return trace
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--train", action="store_true")
+    parser.add_argument("--evaluate", action="store_true")
+    parser.add_argument("--corpus", help="TinyStoriesV2-GPT4-train.txt or its first 128 MiB")
+    parser.add_argument("--rank", type=int, choices=(1, 2, 3), default=1)
+    parser.add_argument("prompts", nargs="*")
+    args = parser.parse_args()
+    if args.train or args.evaluate:
+        words, tables, train, test = dataset(args.corpus)
+    if args.train:
+        p = fit(train, tables)
+        data = {
+            "words": words,
+            "tables": [t.tolist() for t in tables],
+            "weights": checkpoint.encode(p),
+        }
+        MODEL.write_text(json.dumps(data, separators=(",", ":")) + "\n")
+    data = checkpoint.read(MODEL)
+    p = checkpoint.decode(data["weights"])
+    if args.train or args.evaluate:
+        if data["words"] != words or data["tables"] != [t.tolist() for t in tables]:
+            raise ValueError("The corpus does not match the checkpoint")
+        evaluate(p, tables, train, test)
+    words = data["words"]
+    tables = [np.array(t) for t in data["tables"]]
+    for prompt in args.prompts:
+        trace = predict(p, tables, words, prompt, args.rank)
+        result = "".join(" " + words[w] if w != PERIOD else "." for w, _, _ in trace)
+        print(f"{prompt} →{result}")
+
+
+if __name__ == "__main__":
+    main()

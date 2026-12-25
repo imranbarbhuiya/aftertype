@@ -21,6 +21,34 @@ CASES = (
 )
 
 
+def checks(trace, rank, context=None):
+    expected = {f"p{i}": x for i, x in enumerate(trace[0][1])}
+    expected.update(
+        {f"top{i + 1}": x for i, x in enumerate(np.argsort(-trace[0][1], kind="stable")[:3])}
+    )
+    if context is not None:
+        expected.update({f"c{i}": word for i, word in enumerate(context)})
+    content = ""
+    for i in reversed(range(len(trace))):
+        winner, _, attention = trace[i]
+        values = expected.copy() if i == 0 else {}
+        values["winner"] = winner
+        for t, weights in enumerate(attention):
+            values.update({f"a{h}{t}": x for h, x in enumerate(weights)})
+        terms = [f"abs(var(--{k}) - {x:.10g})" for k, x in values.items()]
+        errors = ",".join(
+            "max(" + ",".join(terms[j : j + 128]) + ")" for j in range(0, len(terms), 128)
+        )
+        check = f"--ok:calc(1 - sign(max(0,max({errors}) - 0.00005)))"
+        override = f"--winner:var(--top{rank});" if i == 0 else ""
+        more = f'<span class="advance">{content}</span>' if content else ""
+        content = (
+            f'<span class="step{" first" if i == 0 else ""}" style="{override}{check}">'
+            f"<b></b>{more}</span>"
+        )
+    return content
+
+
 def generate(path=Path("check-sentences.html")):
     network = Path("sentences.html").read_text().split("<style>", 1)[1].split("</style>", 1)[0]
     data = checkpoint.read(MODEL)
@@ -34,25 +62,7 @@ def generate(path=Path("check-sentences.html")):
         steps += len(trace)
         ids = [words.index(w) + 1 for w in prompt.split()]
         first, last = ([0] + ids)[-2:]
-        expected = {f"p{i}": x for i, x in enumerate(trace[0][1])}
-        expected.update(
-            {f"top{i + 1}": x for i, x in enumerate(np.argsort(-trace[0][1], kind="stable")[:3])}
-        )
-        content = ""
-        for i in reversed(range(len(trace))):
-            winner, _, attention = trace[i]
-            values = expected.copy() if i == 0 else {}
-            values["winner"] = winner
-            for t, weights in enumerate(attention):
-                values.update({f"a{h}{t}": x for h, x in enumerate(weights)})
-            errors = ",".join(f"abs(var(--{k}) - {x:.10g})" for k, x in values.items())
-            check = f"--ok:calc(1 - sign(max(0,max({errors}) - 0.00005)))"
-            override = f"--winner:var(--top{rank});" if i == 0 else ""
-            more = f'<span class="advance">{content}</span>' if content else ""
-            content = (
-                f'<span class="step{" first" if i == 0 else ""}" style="{override}{check}">'
-                f"<b></b>{more}</span>"
-            )
+        content = checks(trace, rank)
         rows.append(f'<p style="--c6:{first};--c7:{last}">{prompt} (rank {rank}) {content}</p>')
     page = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">

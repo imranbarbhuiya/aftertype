@@ -1,12 +1,48 @@
 # Aftertype
 
-**[Generate a sentence](https://aftertype.parbez.me/sentences) · [Complete a word](https://aftertype.parbez.me/) · [Use the font-free keyboard](https://aftertype.parbez.me/tap)**
+**[Write a story](https://aftertype.parbez.me/stories) · [Generate a sentence](https://aftertype.parbez.me/sentences) · [Complete a word](https://aftertype.parbez.me/) · [Use the font-free keyboard](https://aftertype.parbez.me/tap)**
 
-Aftertype runs two trained language models in Chrome’s CSS engine. The sentence model has **1,097,696 parameters** and predicts whole words. The word completer has 291,995 parameters and predicts letters. Four attention heads, a hidden layer and the next-token scores all run in the stylesheet. Each demo is a single HTML file you can open offline. There’s no JavaScript, WebAssembly, inference server or separate download for the weights.
+Aftertype runs three trained language models in Chrome’s CSS engine. The largest has **2,120,090 parameters** and reads an eight-token prompt from one ordinary text field. Four attention heads, a hidden layer and the next-token scores all run in the stylesheet. Each demo is a single HTML file you can open offline. There’s no JavaScript, WebAssembly, inference server or separate download for the weights.
+
+## Write a story
+
+Open [Stories](https://aftertype.parbez.me/stories) in desktop Chrome or download [stories.html](stories.html). Type `Lily found a` and click **Continue** or press Tab.
+
+> Lily found a big box. She wanted to see what was inside.
+
+Choose **small** instead of **big** to change the continuation. Or try `Once upon a time there was a little` to fill all eight positions. The dark text shows what the model read. The blue text is generated one token at a time. Each choice changes the first prediction. Its rank stays selected until you choose another.
+
+The field accepts up to 120 characters using A–Z, spaces, commas and periods. Only the last eight tokens reach the network. Commas and spaces separate words. Each period is a token. Words outside the **1,023-word vocabulary** share one learned unknown token, shown as `?`. Your original text stays in the editable field.
+
+Choose **Next token**, **One sentence** or **Two sentences**. The model predicts its own periods and keeps the rolling context across the first one. It stops after the requested number of new periods or 26 predictions, with an ellipsis if it hits the limit. Expect repetition and odd endings. For example, `The sun` can produce the same sentence twice.
+
+### How one field supplies eight tokens
+
+1. The [78,192-byte Story Meter font](story/wordfont.py) turns each recognized word into a blank ligature. If a word breaks into multiple fragments, the font collapses them to a single unknown token. For example, `catcat` counts as one unknown word.
+2. Four OpenType stylistic sets (`ss01` through `ss04`) each measure a different pair, starting at the end. Each pair contributes a width encoding `older_id × 1026 + newer_id`. A zero means padding. The digit zero supplies a matching `1ch` ruler so the width and ruler scale together under zoom.
+3. On blur, [CSS](build_stories.py) switches sets in order. Each transition starts the next pass. CSS splits the measurement into two IDs immediately because a seven-digit intermediate value can lose precision when reused in Chrome. Long transition delays hold the other six slots steady. Refocusing cancels pending passes and clears the slots.
+4. Once all eight IDs are ready the field returns to its normal font and the model runs. Two tables of 20,480 frequent contexts plus one fallback each supply **1,966,176** of the parameters. Their learned 48-value vectors feed the hidden layer. CSS scores all 1,026 IDs, excludes padding and unknown from selection and can emit 1,023 words or a period. Each nested prediction shifts the window and recomputes attention.
+
+### Story model results
+
+The [trainer](stories.py) uses the first 128 MiB of the [TinyStories V2 GPT-4 training file](https://huggingface.co/datasets/roneneldan/TinyStories/tree/f54c09fd23315a6f9c86f9dc80f725de7d8f9c64). It splits at a story boundary near 90%, then builds the vocabulary and context tables on the training side. It keeps adjacent pairs of period-terminated sentences with 4–12 words each, normalizes case and commas, filters to the vocabulary and removes duplicate pairs. This produced 338,561 training pairs and 5,613,102 prediction targets. During training, 3% of word positions in the input are randomly masked as unknown.
+
+Evaluation uses 5,000 distinct held-out pairs after excluding training pairs. Individual sentences can appear in both splits. The complete Lily example above is absent from both sets. With the opening word supplied, every prediction uses the actual preceding tokens. The 83,730 targets include 10,000 periods.
+
+| Predictor | Correct next tokens | Accuracy |
+| --- | ---: | ---: |
+| Most frequent continuation of the previous token | 25,520 | 30.48% |
+| Quantized story model | 40,209 | 48.02% |
+
+Perplexity was 9.750. This measures next-token prediction on filtered text. Coherence over two generated sentences is a separate challenge. The sentence model below uses a different vocabulary and evaluation set.
+
+In Chrome 159, offline with page scripts disabled, all 235 decisions across 51 states matched the Python reference. Maximum absolute error was below 0.000006 across 52,326 first-step probabilities and 7,520 attention weights. The checks included 10 CSS zoom settings from 50% to 500%, a 390px viewport, unfamiliar words and a mid-read edit. A separate stress test passed 35 interrupted reads. Other engines and zoom settings may behave differently.
+
+The standalone file is 18.05 MB uncompressed. On a shared Apple M3 Mac, the median Chrome style recalculation time across 12 prompt changes in **Next token** mode was 95.5 ms. The median for changing the next-word rank three times on the default two-sentence example was 1.82 seconds. These timings exclude load, layout, painting and time spent waiting between font measurements.
 
 ## Generate a sentence
 
-Open [Sentences](https://aftertype.parbez.me/sentences) in desktop Chrome or download [sentences.html](sentences.html). Choose **A big**. The three most likely next words are `bird` (41.0%), `dog` (30.0%) and `cat` (4.3%). Choose **cat** and watch the rest of the sentence change.
+The sentence model has **1,097,696 parameters** and predicts whole words. Open [Sentences](https://aftertype.parbez.me/sentences) in desktop Chrome or download [sentences.html](sentences.html). Choose **A big**. The three most likely next words are `bird` (41.0%), `dog` (30.0%) and `cat` (4.3%). Choose **cat** and watch the rest of the sentence change.
 
 > A big cat named Tom lived in a small house.
 
@@ -39,7 +75,7 @@ Generating several words takes time. On a shared Apple M3 Mac in that run, Chrom
 
 ## Complete a word
 
-The word model predicts one letter at a time from the last eight characters.
+The 291,995-parameter word model predicts one letter at a time from the last eight characters.
 
 In this [23-second demo](https://github.com/user-attachments/assets/4ffdcacc-07e6-483e-9560-e767b6e0fb34), `comp` becomes `complete`. Watch what happens to `sty` when you switch off one attention head. The edit uses browser captures with a cursor overlay and condensed timing.
 
@@ -129,7 +165,20 @@ This is a word completer. It can invent spellings and has no sentence context. T
 
 ## Build and verify
 
-Python is only used for training, compilation and reference checks. Run these commands from the repository root with uv installed. The supplied checkpoints are sufficient to build all three pages.
+Python is only used for training, compilation and reference checks. Run these commands from the repository root with uv installed. The supplied checkpoints are sufficient to build all four pages.
+
+### Story model
+
+```sh
+uv run --python 3.13 build_stories.py
+uv run --python 3.13 stories.py "Lily found a" "Tim saw a big"
+uv run --python 3.13 test_stories.py
+uv run --python 3.13 verify_stories.py
+```
+
+Open `check-stories.html` in Chrome. The five real input fields should produce 60 green checks. They cover all eight decoded IDs, the first-step distribution, the top three choices and each step’s winner and attention values.
+
+Run `uv run --python 3.13 stories.py --evaluate` to reproduce the held-out results. To retrain, run `VECLIB_MAXIMUM_THREADS=1 OPENBLAS_NUM_THREADS=1 uv run --python 3.13 stories.py --train`, then rebuild the page. Training replaces [story/model.json](story/model.json). Both commands verify the sample checksum and accept `--corpus /path/to/TinyStoriesV2-GPT4-train.txt` to use a local copy.
 
 ### Sentence model
 

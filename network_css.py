@@ -36,7 +36,7 @@ def stylesheet(typed, rules):
     return "\n".join(registers + rules)
 
 
-def network(Q, rules, declare, choices=1):
+def network(Q, rules, declare, choices=1, *, exclude=()):
     P = {name: entry["values"] for name, entry in Q.items()}
     BANKS = sum(name.startswith("pair") for name in P)
     T, V, H, D, F = (
@@ -110,7 +110,7 @@ def network(Q, rules, declare, choices=1):
         for off in range(0, F, 32):
             name = f"part{j}_{off}"
             terms.append(name)
-            dot = weighted([f"h{i}" for i in range(off, off + 32)], col[off : off + 32])
+            dot = weighted([f"h{i}" for i in range(off, min(off + 32, F))], col[off : off + 32])
             rules.append(declare(name, f"calc({dot})"))
         skip = weighted(x, [row[j] for row in P["direct"]])
         rules.append(
@@ -119,19 +119,38 @@ def network(Q, rules, declare, choices=1):
                 f"calc({P['out'][j]} + ({skip}) * {Q['direct']['scale'][j]:.10g} + ({total(terms)}) * {Q['down']['scale'][j]:.10g})",
             )
         )
-    rules.append(declare("best", maximum(f"z{i}" for i in range(V))))
-    penalty = ", ".join(f"{i} + {V} * sign(var(--best) - var(--z{i}))" for i in range(V))
-    if choices == 1:
-        rules.append(declare("winner", f"min({penalty})", "integer"))
-    else:
-        rules.append(declare("top1", f"min({penalty})", "integer"))
+
+    # Bound the number of terms per CSS expression for large vocabularies.
+    def reduce_css(name, values, function):
+        def combine(items):
+            if function == "calc":
+                return "calc(" + " + ".join(items) + ")"
+            return function + "(" + ", ".join(items) + ")"
+
+        if len(values) <= 256:
+            return combine(values)
+        parts = []
+        for off in range(0, len(values), 128):
+            part = f"{name}Block{off}"
+            rules.append(declare(part, combine(values[off : off + 128])))
+            parts.append(prop(part))
+        return combine(parts)
+
+    def select(names, peak, result):
+        valid = [i for i in range(V) if i not in exclude]
+        rules.append(declare(peak, reduce_css(peak, [prop(names[i]) for i in valid], "max")))
+        ids = [f"{i} + {V} * sign(var(--{peak}) - var(--{names[i]}))" for i in valid]
+        rules.append(declare(result, reduce_css(result, ids, "min"), "integer"))
+
+    select([f"z{i}" for i in range(V)], "best", "winner" if choices == 1 else "top1")
+    if choices != 1:
         rules.append(declare("winner", "var(--top1)", "integer"))
     rules.append(
         "}\n.first { /* Only the visible next-token distribution needs a final softmax. */"
     )
     for i in range(V):
         rules.append(declare(f"w{i}", f"exp(var(--z{i}) - var(--best))"))
-    rules.append(declare("den", f"calc({total(f'w{i}' for i in range(V))})"))
+    rules.append(declare("den", reduce_css("den", [prop(f"w{i}") for i in range(V)], "calc")))
     for i in range(V):
         rules.append(declare(f"p{i}", f"calc(var(--w{i}) / var(--den))"))
     if choices > 1:
@@ -150,11 +169,7 @@ def network(Q, rules, declare, choices=1):
                         f"calc(var(--{previous}) - 10000 * (1 - sign(abs(var(--top{rank - 1}) - {i}))))",
                     )
                 )
-            rules.append(declare(f"best{rank}", maximum(names)))
-            ids = ", ".join(
-                f"{i} + {V} * sign(var(--best{rank}) - var(--{n}))" for i, n in enumerate(names)
-            )
-            rules.append(declare(f"top{rank}", f"min({ids})", "integer"))
+            select(names, f"best{rank}", f"top{rank}")
             rules.append(
                 declare(
                     f"prob{rank}",

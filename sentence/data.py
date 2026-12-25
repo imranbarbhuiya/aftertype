@@ -41,18 +41,18 @@ def sentences(text):
             yield words
 
 
-def table_keys(x, n):
+def table_keys(x, n, vocab=VOCAB):
     key = np.zeros(len(x), dtype=np.int32)
     for col in x[:, -n:].T:
-        key = VOCAB * key + col
+        key = vocab * key + col
     return key
 
 
-def lookup(x, tables):
+def lookup(x, tables, vocab=VOCAB):
     """Row zero is the trainable fallback for suffixes outside each table."""
     result = []
     for n, table in zip(ORDERS, tables, strict=True):
-        keys = table_keys(x, n)
+        keys = table_keys(x, n, vocab)
         ids = np.searchsorted(table, keys)
         match = np.take(table, ids, mode="clip") == keys
         result.append(np.where(match, ids + 1, 0))
