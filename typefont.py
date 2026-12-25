@@ -14,10 +14,10 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 
 
 def build_font():
-    # At 64 CSS px, one of these 16 design units measures exactly 4 px.
+    # All input is decoded relative to the advance of zero, in the same font.
     builder = FontBuilder(16, isTTF=True)
     glyphs = [[f"p{p}{ch}" for ch in ascii_lowercase] for p in range(4)]
-    widths = {".notdef": 0, "unit729": 729, "unit6561": 6561}
+    widths = {".notdef": 0, "unit729": 729, "unit6561": 0}
     rules = []
     for p, row in enumerate(glyphs):
         rules.append(f"@p{p} = [{' '.join(row)}];")
@@ -35,14 +35,19 @@ def build_font():
             n, r = divmod(code * 27**p, 6561)
             sequence = ["unit6561"] * n + ["unit729"] * (r // 729)
             rules.append(f"sub {glyph} by {' '.join(sequence)};")
-    rules.append("} Expand; } ccmp;")
+    rules.append("} Expand;")
+    # 6,561-unit advances can hit the renderer's per-glyph limit when zoomed.
+    # Split a group of nine here to avoid repeating it in every substitution.
+    rules.append("lookup Split { sub unit6561 by " + "unit729 " * 9 + "; } Split; } ccmp;")
 
     builder.setupGlyphOrder(list(widths))
-    builder.setupCharacterMap({
+    cmap = {
         ord(char): glyph
         for ch, glyph in zip(ascii_lowercase, glyphs[0])
         for char in (ch, ch.upper())
-    })
+    }
+    cmap[ord("0")] = "unit729"  # 1ch measures exactly 729 input units.
+    builder.setupCharacterMap(cmap)
     builder.setupGlyf({name: TTGlyphPen(None).glyph() for name in widths})
     builder.setupHorizontalMetrics({name: (width, 0) for name, width in widths.items()})
     builder.setupHorizontalHeader(ascent=12, descent=-4)

@@ -3,7 +3,7 @@
 
 def _field(name, description, focus=False):
     return (
-        f'<input id="{name}" type="text" maxlength="4" aria-label="{description}" '
+        f'<input id="{name}" type="text" maxlength="4" placeholder="" aria-label="{description}" '
         'pattern="[a-zA-Z]{0,4}" spellcheck="false" autocapitalize="off" '
         'autocorrect="off" autocomplete="off"' + (" autofocus" if focus else "") + ">"
     )
@@ -30,10 +30,13 @@ LABELS = (
 # inheritance. Otherwise both readings would use the innermost container.
 STYLE = """
 .rail{width:max-content;min-width:1px}
-.rail>input[type=text]{font:64px/1 Meter;font-feature-settings:"ccmp" 1;letter-spacing:0;display:block;appearance:none;field-sizing:content;height:1px;min-width:0;border:0;padding:0;margin:0;opacity:0;pointer-events:none}
+.rail>input[type=text],.rail.second,.measure>.decode{font:64px/1 Meter}
+.rail>input[type=text]{font-feature-settings:"ccmp" 1;letter-spacing:0;display:block;appearance:none;field-sizing:content;height:1px;min-width:0;border:0;padding:0;margin:0;opacity:0;pointer-events:none}
 .measure{container-type:inline-size;width:100%}
-.rail.second{--typed:round(nearest,100cqi / 4px,1)}
-.measure>.decode{--typed2:round(nearest,100cqi / 4px,1)}
+/* 1ch follows the font's actual scale even at fractional page zoom.
+   Empty fields can still reserve a pixel for the caret. Leave those IDs at zero. */
+#type:not(:placeholder-shown)+.measure>.rail.second{--typed:round(nearest,100cqi / 1ch * 729,1)}
+#type2:not(:placeholder-shown)+.measure>.decode{--typed2:round(nearest,100cqi / 1ch * 729,1)}
 .chunks{display:flex;justify-content:center;align-items:center;min-height:34px;gap:8px;margin-top:12px}
 .chunks label{cursor:text;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);border:1px solid var(--line);padding:6px 10px;border-radius:7px;line-height:20px}
 .chunks b{font:600 15px/20px ui-monospace,monospace;letter-spacing:1px;color:var(--ink)}
