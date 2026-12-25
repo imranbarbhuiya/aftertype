@@ -106,7 +106,12 @@ def input_rules():
     rules.append("}")
     carry = " ".join(f"--c{i}:var(--old{i + 1});" for i in range(T - 1))
     rules.append(".advance { " + carry + f" --c{T - 1}:var(--winner) }}")
-    rules.append("@container style(--winner: 0) { .advance { display: none } }")
+    # Keep the container in the style tree. Reattaching a display:none subtree
+    # can revive stale token lookups after a head toggle in Chromium 152.
+    rules.append(
+        "@container style(--winner: 0) { .advance { content-visibility:hidden;"
+        " display:inline-block; width:0; height:0 } }"
+    )
 
 
 def pair_rules():

@@ -757,7 +757,7 @@ form:has(#head3:checked) { --on3: 1 }
   --c7: mod(round(down, var(--newer8) / 19683, 1), 27);
 }
 .advance { --c0:var(--old1); --c1:var(--old2); --c2:var(--old3); --c3:var(--old4); --c4:var(--old5); --c5:var(--old6); --c6:var(--old7); --c7:var(--winner) }
-@container style(--winner: 0) { .advance { display: none } }
+@container style(--winner: 0) { .advance { content-visibility:hidden; display:inline-block; width:0; height:0 } }
 @container style(--c6: 0) {
  @container style(--c7: 0) { .step {--A0:7240831;--A1:7503743;--A2:7961467;--A3:8224634;--A4:8289400;--A5:8354426;--A6:8091517;--A7:8028013;--A8:8093567;--A9:8354940;--A10:8486782;--A11:7438203;--A12:8093055;--A13:7634811;--A14:8355711;--A15:8027517;--A16:8355702;--A17:8354943;--A18:8025727;--A19:8354929;--A20:8224117;--A21:7372159;--A22:8289407;--A23:8025983;--A24:8092023;--A25:8159866;--A26:7962495;--A27:8355711;--A28:8290175;--A29:7042685;--A30:8355707;--A31:7764090;--A32:8093055;--A33:7961978;--A34:7567742;--A35:7500159;--A36:8092030;--A37:8158068;--A38:7892861;--A39:8093561;--A40:8158591;--A41:7632767;--A42:28283;} }
  @container style(--c7: 1) { .step {--A0:8374649;--A1:6127485;--A2:8486783;--A3:8354431;--A4:8287103;--A5:7507316;--A6:8354175;--A7:8355690;--A8:8355711;--A9:8355704;--A10:8355199;--A11:8355698;--A12:8355711;--A13:8486823;--A14:8355707;--A15:8093564;--A16:8026255;--A17:8355708;--A18:8028031;--A19:8028030;--A20:8355707;--A21:7372720;--A22:8358271;--A23:8369535;--A24:8355755;--A25:8357248;--A26:10059125;--A27:8355711;--A28:7765887;--A29:8219007;--A30:8355715;--A31:7633791;--A32:8356735;--A33:8288880;--A34:7961724;--A35:8815227;--A36:8354418;--A37:9603450;--A38:8354692;--A39:6913919;--A40:8224639;--A41:6846591;--A42:32639;} }
@@ -4538,7 +4538,7 @@ form:has(.k7 .key :checked) .hint::after{content:"Use ⌫ to undo or Reset to st
 .title{margin:0 0 8px}
 .complete{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px;cursor:pointer}
 .complete input{margin:0;width:15px;height:15px;accent-color:var(--blue);cursor:pointer}
-form:has(#complete:not(:checked)) .advance{display:none}
+form:has(#complete:not(:checked)) .advance{content-visibility:hidden;display:inline-block;width:0;height:0}
 form:has(#complete:not(:checked)) .legend span+span{font-size:0}
 form:has(#complete:not(:checked)) .legend span+span::after{content:"Next letter";font-size:13px}
 h2{font-size:21px;letter-spacing:-.65px}

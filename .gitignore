@@ -4,3 +4,5 @@ __pycache__/
 count_1w.txt
 check.html
 .ruff_cache/
+.wrangler/
+dist/

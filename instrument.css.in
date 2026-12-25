@@ -35,7 +35,7 @@ form:has(.k7 .key :checked) .hint::after{content:"Use ⌫ to undo or Reset to st
 .title{margin:0 0 8px}
 .complete{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px;cursor:pointer}
 .complete input{margin:0;width:15px;height:15px;accent-color:var(--blue);cursor:pointer}
-form:has(#complete:not(:checked)) .advance{display:none}
+form:has(#complete:not(:checked)) .advance{content-visibility:hidden;display:inline-block;width:0;height:0}
 form:has(#complete:not(:checked)) .legend span+span{font-size:0}
 form:has(#complete:not(:checked)) .legend span+span::after{content:"Next letter";font-size:13px}
 h2{font-size:21px;letter-spacing:-.65px}

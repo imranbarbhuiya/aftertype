@@ -1,0 +1,16 @@
+{
+  "name": "aftertype",
+  "compatibility_date": "2026-12-25",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "aftertype.parbez.me", "custom_domain": true }
+  ],
+  "build": {
+    "command": "mkdir -p dist && cp index.html tap.html _headers dist/"
+  },
+  "assets": {
+    "directory": "./dist",
+    "html_handling": "auto-trailing-slash"
+  }
+}
