@@ -16,7 +16,7 @@
 :root{--ink:#18273e;--blue:#264bea;--muted:#536582;--line:#c7d3e6;--width:min(900px,100vw - 64px);color-scheme:light}
 *{box-sizing:border-box}
 body{margin:0;background:#edf2f9;color:var(--ink);font:16px/1.42 "Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
-main{width:var(--width);margin:0 auto;padding:4.5vh 0 36px}
+main{width:var(--width);margin:0 auto;padding:3vh 0 36px}
 header,footer,.tools,.pair,.title,.maker,.legend,.row{display:flex;align-items:center}
 header,footer,.tools,.pair,.title{justify-content:space-between}
 header{margin-bottom:26px;position:relative}
@@ -35,72 +35,9 @@ details[open] summary::after{content:"−"}
 .explain{z-index:5;position:absolute;top:calc(100% + 12px);right:0;width:min(480px,100%);padding:24px;background:#fff;box-shadow:0 8px 42px #12285b26;border-radius:16px;color:#2c4360;font-size:15px}
 .explain p+p{margin-top:12px}
 form{overflow:clip}
-.rail{width:max-content;min-width:1px}
-#type{font:64px/1 Meter;font-feature-settings:"ccmp" 1;letter-spacing:0;display:block;appearance:none;field-sizing:content;height:1px;min-width:0;border:0;padding:0;margin:0;opacity:0;pointer-events:none}
-.measure{container-type:inline-size;width:100%}
+{{INPUT_STYLE}}
 .decode{width:var(--width)}
-.instrument{border-radius:24px;border:1px solid #afc2e2;background:#dae5f7;padding:10px 10px 26px;box-shadow:inset 0 -4px 0 #c1d1ed,inset 0 1px 0 #fff}
-.paper{display:block;border-radius:15px;background:#fff;box-shadow:0 1px 4px #113a7126;border:1px solid #c6d2e2;padding:22px 24px 18px}
-.legend{gap:19px;font-size:14px;color:#475b78}
-.legend span::before{content:"";display:inline-block;border-radius:50%;width:9px;height:9px;background:var(--ink);margin-right:7px}
-.legend span+span::before{background:var(--blue)}
-button{font:inherit;font-size:14px;color:#495975;border:0;background:none;cursor:pointer;display:flex;align-items:center;gap:6px;padding:5px 7px;margin:-5px -7px;border-radius:6px}
-button span{font-size:19px;line-height:19px}
-button:hover{color:var(--blue);background:#edf2ff}
-button:focus-visible,summary:focus-visible,.head:has(:focus-visible),.key:has(:focus-visible){outline:2px solid var(--blue);outline-offset:3px}
-.prediction{position:relative;display:flex;align-items:center;justify-content:center;height:clamp(116px,16vh,160px);font-size:min(96px, 11vw, (var(--width) - 56px) / (4 + var(--used) * .51));line-height:1.12;font-weight:600;letter-spacing:-.042em;color:var(--blue);cursor:text;white-space:nowrap}
-.prefix{color:var(--ink);position:relative}
-.prefix::before{ {{PREFIX}} }
-.glyph::before{counter-reset:pick var(--winner);content:counter(pick,letter)}
-#type:focus + .measure .prefix::after{content:"";position:absolute;right:-.025em;top:.11em;bottom:.04em;border-right:2px solid #19345d}
-#type:invalid + .measure .prediction{font-size:24px;letter-spacing:-.5px;align-items:center;padding:0}
-#type:invalid + .measure .prediction>*{display:none}
-#type:invalid + .measure .prediction::before{content:"Use only letters a–z";height:auto}
-#type:invalid + .measure :is(.pair,.deck){visibility:hidden}
-.hint{display:block;color:var(--muted);font-size:14px;text-align:center;cursor:text}
-.hint::after{content:"Type up to four letters or tap the keys"}
-form:has(.key :checked) #type{visibility:hidden}
-form:has(.key :checked) .prediction,form:has(.key :checked) .hint{cursor:default}
-form:has(.key :checked) .hint::after{content:"Tap to continue or use ⌫ to undo"}
-form:has(#type:not(:focus)):not(:has(.key :checked)) .hint::after{content:"Click the word to type, or tap a key"}
-@container style(--len: 4){.hint::after{content:"Tap the keys to continue or use Backspace to edit"}}
-@container style(--winner: 0){.hint::after{content:"The model predicts the word ends here" !important}}
-.deck{margin:24px auto 0;width:min(100%,642px);height:154px;display:grid;align-items:center}
-.keys{display:grid;gap:8px}
-.row{gap:7px;justify-content:center}
-.key{position:relative;background:color-mix(in srgb,#fdfefe,var(--blue) calc(min(1,var(--chance,0) * 1.8) * 35%));border-radius:9px;display:grid;place-items:center;width:calc((100% - 63px)/10);height:46px;cursor:pointer;user-select:none;box-shadow:inset 0 -3px 0 #b3c1da,0 1px 2px #576e963b;border:1px solid #a8bbd9;font-size:22px;font-weight:500;padding-bottom:4px;touch-action:manipulation}
-.key input{appearance:none;cursor:pointer;opacity:0;position:absolute;inset:0;width:100%;height:100%;margin:0}
-.key:hover{background:#eef3ff;color:var(--blue);border-color:#7e93c8}
-.key:active{transform:translateY(2px);box-shadow:inset 0 -1px 0 #b3c1da}
-.erase{font-size:19px}
-.keys:has(.key :checked),.keys:has(.blank:checked) ~ .keys,.limit{display:none}
-.limit{text-align:center;color:#435779;font-size:16px}
-.limit .erase{margin:14px auto 0;width:76px}
-.deck:has(.k7 .key :checked) .limit{display:block}
-form:has(.k7 .key :checked) .hint::after{content:"Use ⌫ to undo or Reset to start again" !important}
-.pair{gap:7%;align-items:stretch;margin:32px 12px 24px}
-.pair section{min-width:0;flex:1}
-.title{margin:0 0 8px}
-h2{font-size:21px;letter-spacing:-.65px}
-.title small,footer{color:var(--muted);font-size:13px}
-.bars{display:flex;flex-direction:column;overflow:hidden;max-height:180px;margin-top:19px}
-.bar{display:flex;align-items:center;gap:14px;order:calc(-1000000 * var(--prob));flex:0 0 36px}
-.bar b{font-size:18px;font-weight:600;width:29px;text-align:center}
-.bar:first-child b{font-size:14px}
-.bar span{flex:1;height:12px;background:#dbe3f2;border-radius:4px;overflow:hidden}
-.bar span::before{content:"";display:block;height:100%;width:calc(100% * var(--prob));background:var(--blue);border-radius:4px}
-.bar em{font-style:normal;font-size:14px;font-variant-numeric:tabular-nums;min-width:55px;text-align:right}
-.bar em::before{counter-reset:whole round(down,var(--tenth) / 10,1) fract mod(var(--tenth),10);content:counter(whole) "." counter(fract) "%";--tenth:round(nearest,var(--prob) * 1000,1)}
-.axis,.head{display:grid;grid-template-columns:88px repeat(4,1fr);gap:5px;text-align:center}
-.axis{margin:4px 0;color:#465874;font-weight:500}
-.col::before{counter-reset:char var(--id);content:counter(char,axis)}
-.head{align-items:center;cursor:pointer;font-size:14px;margin-top:5px}
-.head span:first-child{display:flex;align-items:center;gap:7px}
-.head input{margin:0;accent-color:var(--blue);width:15px;height:15px;cursor:pointer}
-.cell{background:color-mix(in srgb,#dce6f7,var(--blue) calc(100% * var(--a)));line-height:32px;border-radius:5px;font-size:13px;font-variant-numeric:tabular-nums;color:color-mix(in srgb,var(--ink),white calc(100% * clamp(0,(var(--a) - .48) * 1000,1)))}
-.cell::before{counter-reset:value round(nearest,var(--a) * 100,1);content:counter(value) "%"}
-.head:has(:not(:checked):is(input)) .cell{color:#8494ae;background:#dee6f2}
-.head:has(:not(:checked):is(input)) .cell::before{content:"–"}
+{{STYLE}}
 footer{border-top:1px solid var(--line);padding-top:16px;margin:0 12px}
 footer span:last-child{display:flex;gap:7px;align-items:center}
 footer span:last-child::before{content:"";display:inline-block;width:7px;height:7px;background:#278374;border-radius:50%}
@@ -110,16 +47,6 @@ footer span:last-child::before{content:"";display:inline-block;width:7px;height:
   header{margin:0 3px 18px}
   h1{font-size:26px}.logo{transform:scale(.85) skew(-12deg)}.maker{gap:6px}
   .subtitle{display:none}
-  .instrument{padding:6px 6px 17px;border-radius:18px}
-  .paper{padding:15px 12px 12px;border-radius:12px}
-  .prediction{height:110px;align-items:center;padding-top:0}
-
-  .hint,button,.legend{font-size:12px}.legend{gap:12px}
-  .key{height:43px;border-radius:7px;width:calc((100% - 27px)/10);font-size:18px}
-  .row{gap:3px}.keys{gap:5px}.deck{margin-top:16px;height:139px}
-  .pair{display:block;margin:22px 6px}.pair section+section{margin-top:22px}
-  .bars{margin-top:8px;height:155px}.bar{flex-basis:31px}
-  h2{font-size:19px}.title small{font-size:12px}
   footer{flex-direction:column;gap:8px;margin:0 4px;font-size:12px}
 }
 </style>
@@ -131,43 +58,17 @@ footer span:last-child::before{content:"";display:inline-block;width:7px;height:
     <details>
       <summary>How it works</summary>
       <aside class="explain">
-        <p><b>Start a word.</b> The blue letters are the model’s best guess, one character at a time. Type up to four letters, then tap up to eight keys. The model remembers the latest four letters and suggests up to eight more. An empty prompt asks it to start a word on its own.</p>
-        <p><b>Where the letters go.</b> Tapping a key checks a radio button. CSS reads it with <code>:has()</code>. For typing, a small embedded font encodes letter order as the width of a plain text field. CSS unpacks it with division and <code>mod()</code>.</p>
-        <p><b>Read the attention map.</b> Each head weights the last four positions. A dot marks padding. Uncheck a head to remove its contribution. The next character chart shows the five highest probabilities, including the option to end a word.</p>
-        <p><b>All inference runs in CSS.</b> Python trained the model on 24,000 words from Peter Norvig’s frequency list. The stylesheet computes attention, a 128-unit hidden layer and the scores for 27 tokens. It can invent words.</p>
+        <p><b>Start a word.</b> The blue letters are the model’s best guess, one character at a time. Type up to four letters in each field. Press Tab to switch fields. You can also tap up to eight keys. The model uses the latest eight letters {{GENERATION}} An empty prompt asks the model to start a word.</p>
+        <p><b>Where the letters go.</b> Tapping a key checks a radio button. CSS reads it with <code>:has()</code>. For typing, a small embedded font encodes letter order as the widths of two text fields. CSS unpacks it with division and <code>mod()</code>.</p>
+        <p><b>Read the attention map.</b> Each head weights the last eight positions. A dot marks padding. Uncheck a head to remove its contribution. The next character chart shows the five highest probabilities, including the option to end a word.</p>
+        <p><b>All inference runs in CSS.</b> Python trained the model on 24,000 words from Peter Norvig’s frequency list. The stylesheet combines attention with three learned letter-pair embeddings and scores 27 tokens. It can invent words.</p>
       </aside>
     </details>
   </header>
   <form autocomplete="off">
-    <div class="rail">
-      <input type="submit" disabled hidden><input id="type" type="text" maxlength="4" aria-label="Type up to four letters" pattern="[a-zA-Z]{0,4}" spellcheck="false" autocapitalize="off" autocorrect="off" autofocus>
-      <div class="measure"><div class="decode"><div class="step first">
-        <div class="instrument">
-          <div class="paper">
-            <div class="tools"><div class="legend"><span>Your letters</span><span>Prediction</span></div><button type="reset"><span aria-hidden="true">↺</span> Reset</button></div>
-            <label for="type" class="prediction" aria-live="polite"><span class="prefix"></span><span class="suffix">{{SUFFIX}}</span></label>
-            <label for="type" class="hint"></label>
-          </div>
-          <div class="deck">
-            {{KEYS}}
-            <div class="limit">Eight keys entered<label class="key erase" for="blank7">⌫</label></div>
-          </div>
-        </div>
-        <div class="pair">
-          <section>
-            <div class="title"><h2>Next character</h2><small>Top 5 of 27</small></div>
-            <div class="bars">{{BARS}}</div>
-          </section>
-          <section>
-            <div class="title"><h2>Attention</h2><small>Toggle a head to compare</small></div>
-            <div class="axis"><span></span>{{COLS}}</div>
-            {{HEADS}}
-          </section>
-        </div>
-      </div></div></div>
-    </div>
+    {{OPEN}}{{INSTRUMENT}}      {{CLOSE}}
   </form>
-  <footer><span>12,043 parameters &nbsp;·&nbsp; 4 attention heads &nbsp;·&nbsp; 1 layer</span><span>CSS only &nbsp;·&nbsp; No JavaScript or Wasm</span></footer>
+  <footer><span>{{COUNT}} parameters &nbsp;·&nbsp; 4 attention heads &nbsp;·&nbsp; 1 layer</span><span>CSS only &nbsp;·&nbsp; No JavaScript or Wasm</span></footer>
 </main>
 </body>
 </html>

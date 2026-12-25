@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Aftertype · Tap to predict</title><style>
+@counter-style letter{system:fixed 0;symbols:"" {{LETTERS}}}
+@counter-style axis{system:fixed 0;symbols:"·" {{LETTERS}}}
+{{MODEL}}
+
+:root{--ink:#18273e;--blue:#264bea;--muted:#536582;--width:min(880px,100vw - 20px)}
+*{box-sizing:border-box}
+body{margin:0;color:var(--foreground,#18273e);font:15px/1.4 var(--font-sans,system-ui,sans-serif)}
+form{width:var(--width);margin:0 auto}
+.instrument{color:var(--ink)}
+.tools,.pair,.title,.legend,.row{display:flex;align-items:center}
+.tools,.pair,.title{justify-content:space-between}
+h2{margin:0}
+{{STYLE}}
+
+.decode{--typed:0;--typed2:0}
+.pair{gap:5%;margin:20px 0 4px}
+.pair h2{font-size:18px}
+.complete,.pair small,.axis{color:var(--muted-foreground,currentColor)}
+.pair small{font-size:12px}
+.bar span{background:var(--secondary,#dbe3f2)}
+.bar span::before{background:var(--chart-1,#264bea)}
+.head input{accent-color:var(--chart-1,#264bea)}
+@media(min-width:651px){.pair{display:flex}.bars{height:155px}.bar{flex-basis:31px}.cell{line-height:28px}}
+@media(max-width:650px){.pair{display:block}}
+</style></head>
+<body><form>{{INSTRUMENT}}</form></body></html>

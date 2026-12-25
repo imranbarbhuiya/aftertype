@@ -2,18 +2,21 @@
 # requires-python = ">=3.12"
 # dependencies = ["numpy==2.5.5"]
 # ///
-"""Train a four-letter, single-block causal attention model and save its parameters."""
+"""Train a eight-letter, single-block causal attention model and save its parameters."""
 
-from pathlib import Path
 from hashlib import sha256
+from pathlib import Path
 from string import ascii_lowercase
 from urllib.request import urlopen
-import json
+
 import numpy as np
 
+import checkpoint
+
 ALPHABET = "." + ascii_lowercase  # zero is left padding on input and stop on output
-V, T, H, D, F = 27, 4, 4, 8, 128
+V, T, H, D, F = 27, 8, 4, 8, 128
 C = H * D
+BANKS = 3
 SEED = 4366
 CORPUS = "https://www.norvig.com/ngrams/count_1w.txt"
 CHECKSUM = "51df159fd3de12b20e403c108f526e96dbd723d9cabdd5f17955cdc16059e690"
@@ -40,23 +43,37 @@ def data():
     def windows(items):
         x, mass = [], []
         for word, count in items:
-            sequence = [0]*T + tokenize(word) + [0]
-            for pos in range(len(word)+1):
-                x.append(sequence[pos:pos+T+1])
-                mass.append(count**0.65)
+            sequence = [0] * T + tokenize(word) + [0]
+            for pos in range(len(word) + 1):
+                x.append(sequence[pos : pos + T + 1])
+                mass.append(count**0.30)
         w = np.array(mass)
-        return np.array(x, dtype=np.int32), w/w.sum()
+        return np.array(x, dtype=np.int32), w / w.sum()
+
     return windows(words[:24000]), windows(words[24000:])
 
 
 def initialize(rng):
     def rand(*shape, sd=0.4):
         return rng.normal(0, sd, shape).astype("f")
-    return dict(q=rand(V,H,D), k=rand(V,H,D), v=rand(V,H,D),
-                pos=rand(T,H,sd=0.9), skip=rand(V,C),
-                up=rand(C,F,sd=(2/C)**0.5), bias=np.zeros(F,"f"),
-                down=rand(F,V,sd=F**-0.5), out=np.zeros(V,"f"),
-                direct=rand(C,V,sd=C**-0.5))
+
+    params = {
+        "q": rand(V, H, D),
+        "k": rand(V, H, D),
+        "v": rand(V, H, D),
+        "pos": rand(T, H, sd=0.9),
+        "skip": rand(V, C),
+        "up": rand(C, F, sd=(2 / C) ** 0.5),
+        "bias": np.zeros(F, "f"),
+        "down": rand(F, V, sd=F**-0.5),
+        "out": np.zeros(V, "f"),
+        "direct": rand(C, V, sd=C**-0.5),
+    }
+
+    # Each of three adjacent pairs selects one learned residual for the hidden layer.
+    for i in range(BANKS):
+        params[f"pair{i}"] = np.zeros((V * V, F), "f")
+    return params
 
 
 def softmax(x, axis):
@@ -64,27 +81,37 @@ def softmax(x, axis):
     return e / e.sum(axis=axis, keepdims=True)
 
 
-def forward(p, tokens, target=None):
-    # Compute only the last query. All four keys are in its causal past or present.
+def forward(p, tokens, target=None, rng=None, heads=None):
+    # Compute only the last query. All keys are in its causal past or present.
+    if heads is not None and target is not None:
+        raise ValueError("Head masking is for inference only")
     last = tokens[:, -1]
     q, k, v = p["q"][last], p["k"][tokens], p["v"][tokens]
     score = np.einsum("bthd,bhd->bth", k, q) * D**-0.5 + p["pos"]
     a = softmax(score, 1)
-    x = np.einsum("bth,bthd->bhd", a, v).reshape(-1,C) + p["skip"][last]
-    h = np.maximum(0, x @ p["up"] + p["bias"])
+    weights = a if heads is None else a * np.asarray(heads)
+    x = np.einsum("bth,bthd->bhd", weights, v).reshape(-1, C) + p["skip"][last]
+    pre = x @ p["up"] + p["bias"]
+    pairs = [tokens[:, -i - 2] * V + tokens[:, -i - 1] for i in range(BANKS)]
+    for i, ids in enumerate(pairs):
+        pre += p[f"pair{i}"][ids]
+    h = np.maximum(0, pre)
+    if target is not None:
+        keep = (rng.random(h.shape, dtype=np.float32) >= 0.22).astype("f") / 0.78
+        h *= keep
     y = softmax(h @ p["down"] + p["out"] + x @ p["direct"], 1)
     if target is None:
         return y, a
     # Cross-entropy gradient, back through ReLU, residual, and attention.
     g = {}
     dy = y.copy()
-    dy[np.arange(len(last)),target] -= 1
+    dy[np.arange(len(last)), target] -= 1
     dy /= len(last)
     g["down"], g["out"], g["direct"] = h.T @ dy, dy.sum(0), x.T @ dy
-    dh = (dy @ p["down"].T) * (h > 0)
+    dh = (dy @ p["down"].T) * (h > 0) * keep
     g["up"], g["bias"] = x.T @ dh, dh.sum(0)
     dx = dh @ p["up"].T + dy @ p["direct"].T
-    dxh = dx.reshape(-1,H,D)
+    dxh = dx.reshape(-1, H, D)
     da = np.einsum("bhd,bthd->bth", dxh, v)
     ds = a * (da - (a * da).sum(axis=1, keepdims=True))
     g["pos"] = ds.sum(0)
@@ -94,38 +121,40 @@ def forward(p, tokens, target=None):
         grad = np.zeros_like(p[name])
         np.add.at(grad, ids, deriv)
         g[name] = grad
+
+    for i, ids in enumerate(pairs):
+        collect(f"pair{i}", ids, dh)
     collect("skip", last, dx)
-    collect("v", tokens, np.einsum("bth,bhd->bthd", a,dxh))
-    collect("q", last, np.einsum("bth,bthd->bhd", ds,k))
-    collect("k", tokens, np.einsum("bth,bhd->bthd", ds,q))
+    collect("v", tokens, np.einsum("bth,bhd->bthd", a, dxh))
+    collect("q", last, np.einsum("bth,bthd->bhd", ds, k))
+    collect("k", tokens, np.einsum("bth,bhd->bthd", ds, q))
     return g
 
 
-def train(steps=16000):
+def train(steps=10000):
     (train_x, mass), (test_x, _) = data()
     print(f"{len(train_x)} train, {len(test_x)} test windows")
     rng = np.random.default_rng(SEED)
     p = initialize(rng)
-    m, v = ({n:np.zeros_like(w) for n,w in p.items()} for _ in range(2))
+    m, v = ({n: np.zeros_like(w) for n, w in p.items()} for _ in range(2))
     print(sum(w.size for w in p.values()), "parameters")
     sampling = np.cumsum(mass)
-    for i in range(1,steps+1):
-        batch = train_x[sampling.searchsorted(rng.random(384))]
-        grads = forward(p, batch[:,:T], batch[:,T])
-        lr = 0.008 * min(1, (steps-i)/3500 + 0.1)
+    for i in range(1, steps + 1):
+        batch = train_x[sampling.searchsorted(rng.random(320))]
+        grads = forward(p, batch[:, :T], batch[:, T], rng=rng)
+        lr = 0.006 * min(1, (steps - i) / 3500 + 0.07)
         for name, w in p.items():
             g = grads[name]
-            m[name] = 0.9*m[name] + 0.1*g
-            v[name] = 0.99*v[name] + 0.01*g*g
-            w -= lr * (m[name] / (1 - 0.9**i)) / (np.sqrt(v[name]/(1 - 0.99**i)) + 1e-8)
+            m[name] = 0.9 * m[name] + 0.1 * g
+            v[name] = 0.99 * v[name] + 0.01 * g * g
+            w -= lr * (m[name] / (1 - 0.9**i)) / (np.sqrt(v[name] / (1 - 0.99**i)) + 1e-8)
         if i % 1000 == 0 or i == steps:
-            probs, _ = forward(p, test_x[:,:T])
-            acc = (probs.argmax(1)==test_x[:,T]).mean()
-            loss = -np.log(probs[np.arange(len(test_x)),test_x[:,T]]).mean()
+            probs, _ = forward(p, test_x[:, :T])
+            acc = (probs.argmax(1) == test_x[:, T]).mean()
+            loss = -np.log(probs[np.arange(len(test_x)), test_x[:, T]]).mean()
             print(f"{i}: held-out accuracy {acc:.3%}, nats {loss:.4f}", flush=True)
     # Always use the final iteration. The held-out words do not guide optimization.
-    params = {n:w.astype(float).round(6).tolist() for n,w in p.items()}
-    Path("weights.json").write_text(json.dumps(params, separators=(',',':'))+'\n')
+    checkpoint.save(p, "weights.json")
     return p
 
 

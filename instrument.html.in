@@ -1,0 +1,25 @@
+<div class="decode"><div class="step first">
+        <div class="instrument">
+          <div class="paper">
+            <div class="tools"><div class="legend"><span>Your letters</span><span>Prediction</span></div><button type="reset"><span aria-hidden="true">↺</span> Reset</button></div>
+            <label {{TARGET}}class="prediction" aria-live="polite"><span class="prefix"></span><span class="suffix">{{SUFFIX}}</span></label>
+            <div class="hint"></div>
+            {{LABELS}}
+          </div>
+          <div class="deck">
+            {{KEYS}}
+            <div class="limit">Eight keys entered<label class="key erase" for="blank7">⌫</label></div>
+          </div>
+        </div>
+        <div class="pair">
+          <section>
+            <div class="title"><h2>Next character</h2>{{COMPLETE}}</div>
+            <div class="bars">{{BARS}}</div>
+          </section>
+          <section>
+            <div class="title"><h2>Attention</h2><small>Toggle a head to compare</small></div>
+            <div class="axis"><span></span>{{COLS}}</div>
+            {{HEADS}}
+          </section>
+        </div>
+      </div></div>

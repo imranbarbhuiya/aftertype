@@ -1,30 +1,78 @@
 # Aftertype
 
-Open [index.html](index.html) directly in desktop Chrome. It works offline. Type up to four letters, then tap up to eight more. The on-screen backspace undoes a tap. Click the word to return to typing after undoing all taps. Reset clears both inputs and restores all four heads. [tap.html](tap.html) works entirely through HTML radio buttons and CSS, with no embedded font.
+Aftertype predicts the next letter of an English word in Chrome’s CSS engine. It has 291,995 parameters, four attention heads and eight characters of context. Both demos run offline as single HTML files. No JavaScript, WebAssembly, server or model download runs when you open them.
 
-Try `sty`. Watch the top five probabilities and toggle Head 3. The model completes the word as `style`. With that head silenced it generates `styptor`. The dots on the attention map are left padding. Each row shows the share of attention at each position, rounded independently. A high value means a head read more from that position. It does not establish which letter caused the result.
+## Try it
 
-## What executes
+Download either file and open it in desktop Chrome.
 
-1. In both pages, `:has()` reads checked radio buttons. The full page also has one text field. A 3,972-byte font gives its first four letters advances in base 27. At 64px the word `ab` measures 4 × (1 + 2 × 27) = 220px. CSS reads that width through a container, then decodes it by division and `mod()`. The font contains no model parameters. Use ordinary browser font settings and 100% zoom if measurements look wrong.
-2. Four letter IDs select learned query, key, value and residual embeddings with container style queries. Only the latest position needs a query. Each of four heads uses eight dimensions, scaled dot products, learned position biases and softmax. The feed-forward network applies a 128-unit ReLU and a residual readout. The result is a score for each letter and one word-end token.
-3. The first pass computes all 27 probabilities. Every pass takes the highest score. Nested spans inherit the winning token and shift the context one letter left. Eight spans bound the length of the suggestion. A word-end token hides the remaining spans. All arithmetic uses CSS, and the HTML contains neither a word list nor precomputed completions.
+- [Keyboard and typing](index.html) accepts two groups of four typed letters. Type `comp`, press Tab, and type `ut`. The blue suggestion changes from `lete` to `er`. Click either field to edit it.
+- [HTML and CSS only](tap.html) accepts up to eight on-screen keystrokes and has no embedded font. Tap `tran` to get `transformation`.
 
-The stylesheet has 12,043 learned parameters. The model handles individual words, can invent spellings and never sees more than four letters at a time. The physical input is a prefix reader, so its displayed caret marks the prediction boundary even when the native insertion point moves.
+The on-screen keys also work after typing. Use ⌫ to undo taps or Reset to clear everything. **Finish word** generates up to 12 tokens, including a possible stop. Uncheck it for a single prediction. The five bars always show probabilities for the immediate next token.
 
-## Training and checks
+Try `sty`, then disable Head 3. The suggestion changes from `style` to stopping at `sty`. Each row of the attention map shows how one head weights the eight positions. Dots mark left padding. The controls remove each head’s contribution before the hidden layer.
 
-Python is only for training, building and comparison. With uv installed, run these from this directory. The two build commands use the supplied weights. Retraining overwrites them.
+## How it fits in CSS
+
+**Read the prefix.** The on-screen keyboard uses radio buttons, `:checked` and `:has()`. The typing edition also contains a 3,972-byte font with no neural weights. It encodes letters as positional widths in base 27. At 64px, `ab` measures 4 × (1 + 2 × 27) = 220px. Two nested containers measure the two fields independently. CSS division and `mod()` recover the letters. The two four-digit numbers keep the calculation within browser precision.
+
+**Choose which weights to use.** Three tables each hold 729 learned vectors of 128 values. Adjacent pairs from the last four positions select one row per table through nested container style queries. For `comp`, those pairs are `mp`, `om` and `co`. That selects 384 coefficients out of 279,936 in the tables. The vectors modify the hidden layer. No table stores completions.
+
+**Run the network.** The newest token supplies a query for each head. CSS evaluates scaled dot products across all eight positions, adds learned position biases, applies softmax and mixes the values. A residual embedding, the selected letter-pair vectors and a 128-unit ReLU feed a 27-way readout covering a–z and end of word. Registered numeric properties keep intermediate results from expanding into long expressions.
+
+**Generate more letters.** The same rules run on each nested span. A span inherits the winning token, drops the oldest letter and recomputes scores. An end token hides the remaining spans. The first pass also computes the displayed probabilities. Only the first span is needed in single-letter mode.
+
+The checkpoint stores large tensors as signed 8-bit values with per-channel scales. Small biases remain floating point. The compiler packs three letter-pair weights into each 24-bit CSS integer, then unpacks only the selected rows. Packing reduced the typing edition from about 3.1 MB to 1.93 MB.
+
+## Measurements
+
+Both models trained on the same 24,000 words. Each was scored on the same 1,000 held-out words, counting all 7,813 positions including word endings. Accuracy measures one next-token choice at a time.
+
+| Predictor | Correct | Accuracy |
+| --- | ---: | ---: |
+| Most frequent token | 1,000 | 12.80% |
+| Most frequent continuation of the previous letter | 1,593 | 20.39% |
+| Original 12,043-parameter model | 2,577 | 32.98% |
+| Quantized 291,995-parameter model | 3,009 | 38.51% |
+
+The larger model also changes sampling weights and uses dropout, so this comparison does not isolate the effect of model size. Before quantization the new model scored 38.65%.
+
+Chrome 159 on one Apple silicon Mac, offline with page scripts disabled. The table reports the change in Chrome’s cumulative style recalculation time across each input update. Each run used four warm-ups followed by 32 prefixes repeated three times. These timings exclude page load, layout, paint and automation overhead.
+
+| Mode | Decisions across 96 updates | Median per update | 95th percentile |
+| --- | ---: | ---: | ---: |
+| Original, up to 8 tokens | 381 | 16.85 ms | 36.85 ms |
+| Larger, up to 12 tokens | 540 | 55.11 ms | 110.82 ms |
+| Larger, next token only | 96 | 14.20 ms | 16.71 ms |
+
+Across 349 browser checks, all 1,464 generated decisions matched the NumPy reference, including end tokens and repeated states. Maximum absolute error was below 0.000005 for 9,423 next-token probabilities and below 0.000003 for 11,168 attention values. Checks covered typing, tapping, mixed input, undo, reset, single-step prediction and disabling individual heads.
+
+This model completes individual words and can invent spellings. Only desktop Chrome was verified. Use ordinary font settings and 100% zoom for physical typing, or use the font-free edition.
+
+## Build and verify
+
+Python is only used for training, compilation and reference checks. Run these commands from the repository root with uv installed. The supplied checkpoint is sufficient to build both pages.
 
 ```sh
-uv run --python 3.13 reference.py sty worl appl
-uv run --python 3.13 reference.py
 uv run --python 3.13 build.py
-python3 inline.py
+uv run --python 3.13 reference.py sty comput tran
+uv run --python 3.13 test_model.py
+uv run --python 3.13 verify.py
 ```
 
-To retrain, run `VECLIB_MAXIMUM_THREADS=1 OPENBLAS_NUM_THREADS=1 uv run --python 3.13 train.py` before rebuilding. Training and the held-out evaluation fetch [Peter Norvig’s word frequencies](https://www.norvig.com/ngrams/) if the original count_1w.txt is absent. Both verify its checksum. The trainer takes the first 25,000 alphabetic entries of at least three letters, shuffles them deterministically, and reserves 1,000 words. Training windows are sampled in proportion to word frequency raised to 0.65. Evaluation gives each held-out position equal weight and includes the word-end token.
+Open the generated `check.html` in Chrome. Its 16 cases compare the shipped stylesheet with Python for the winning token, all 27 probabilities and all 32 attention values. CSS itself displays Pass or Fail. The checks bypass the input controls, which you can exercise separately in either demo.
 
-The exported model correctly predicts 2,577 of 7,813 held-out positions (32.98%). Choosing the most frequent continuation for the preceding letter gets 1,593 (20.39%). Always choosing the most common token gets 1,000 (12.80%).
+For a one-step build in another directory, run `uv run --python 3.13 build.py --steps 1 --out-dir one-step`. The compiler targets this checkpoint format and architecture.
 
-In desktop Chrome 159 with page JavaScript disabled and the browser offline, 262 checks across both pages matched the NumPy reference for 1,068 generated decisions, counting end tokens and repeated states. The largest absolute error among 7,074 next-token probabilities was below 0.000007. These checks included typing, tapping, mixed input, undo and reset. Other browsers were not tested.
+### Training
+
+The trainer takes the first 25,000 alphabetic entries of at least three letters from [Peter Norvig’s word frequency list](https://www.norvig.com/ngrams/), shuffles with a fixed seed and holds out the last 1,000 words. Training windows are sampled in proportion to frequency raised to 0.30. Training and held-out evaluation download the data if `count_1w.txt` is absent and verify its checksum.
+
+Training overwrites `weights.json`. Rebuild after training to update both demos.
+
+```sh
+VECLIB_MAXIMUM_THREADS=1 OPENBLAS_NUM_THREADS=1 uv run --python 3.13 train.py
+uv run --python 3.13 reference.py
+uv run --python 3.13 build.py
+```
