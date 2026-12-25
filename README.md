@@ -1,14 +1,49 @@
 # Aftertype
 
-**[Try Aftertype](https://aftertype.parbez.me/) · [Use the font-free keyboard](https://aftertype.parbez.me/tap)**
+**[Generate a sentence](https://aftertype.parbez.me/sentences) · [Complete a word](https://aftertype.parbez.me/) · [Use the font-free keyboard](https://aftertype.parbez.me/tap)**
 
-Aftertype is a 291,995-parameter language model that completes English words in Chrome’s CSS engine. It predicts one letter at a time from the last eight characters. Four attention heads, a hidden layer and the next-token scores all run in the stylesheet. Each demo is a single HTML file you can open offline. There’s no JavaScript, WebAssembly, inference server or separate download for the weights.
+Aftertype runs two trained language models in Chrome’s CSS engine. The sentence model has **1,097,696 parameters** and predicts whole words. The word completer has 291,995 parameters and predicts letters. Four attention heads, a hidden layer and the next-token scores all run in the stylesheet. Each demo is a single HTML file you can open offline. There’s no JavaScript, WebAssembly, inference server or separate download for the weights.
+
+## Generate a sentence
+
+Open [Sentences](https://aftertype.parbez.me/sentences) in desktop Chrome or download [sentences.html](sentences.html). Choose **A big**. The three most likely next words are `bird` (41.0%), `dog` (30.0%) and `cat` (4.3%). Choose **cat** and watch the rest of the sentence change.
+
+> A big cat named Tom lived in a small house.
+
+That exact sentence is absent from the normalized training and evaluation sets. The browser generates it one token at a time. Switch off **Finish sentence** to see just the next prediction. The rank you choose stays active across prompts until you change it or press Reset.
+
+**Type your own** accepts one or two words from the 255-word vocabulary, separated by one space. Try `the sky` or `she saw`. The model learns when to predict a period. An ellipsis means it ran out of steps. It can repeat itself, invent odd scenes or stop mid-thought. Its vocabulary and eight-word context are suited to short story sentences.
+
+### From two typed words to a sentence
+
+1. [Word Meter](sentence/wordfont.py) encodes each known word as a blank OpenType ligature. A space before the second word changes its advance. The measured width represents `first_id + 257 × second_id`. HTML validates the vocabulary before CSS decodes the measurement.
+2. Two sparse tables hold 1,048,704 of the model’s parameters. Each table contains 8,192 frequent two- or three-word contexts plus a learned fallback. Container style queries select just two 64-value vectors per prediction. They modify a neural hidden layer. The tables contain no output strings.
+3. The [shared CSS compiler](network_css.py) emits the attention and readout math. CSS scores 255 words and a period. At the first step it finds the top three choices by masking each winner in turn. The selected word becomes part of the next step’s context. Later steps always take the highest score, up to 12 predictions including the period.
+
+The attention display shows the first prediction. Each head distributes its attention over eight positions. The **Padding** column sums the positions before the supplied words. Uncheck a head to remove its contribution.
+
+### Sentence model results
+
+The trainer takes the first 128 MiB of the synthetic [TinyStories V2 GPT-4 training file](https://huggingface.co/datasets/roneneldan/TinyStories/tree/f54c09fd23315a6f9c86f9dc80f725de7d8f9c64) and splits at a story boundary near 90%. It selects the vocabulary on the training side. It keeps period-terminated sentences of 5–12 words that fit the vocabulary, lowercases them, removes commas and drops duplicates. This gave 114,134 distinct training sentences and 924,169 next-token examples. Evaluation uses 5,000 distinct sentences from the remaining stories after excluding training matches.
+
+Given the first word, each prediction uses the actual preceding words. The 41,444 targets include 5,000 periods. Accuracy measures the next token within this vocabulary. It does not measure how often the model generates a grammatical sentence.
+
+| Predictor | Correct next tokens | Accuracy |
+| --- | ---: | ---: |
+| Most frequent continuation of the previous word | 12,343 | 29.78% |
+| Quantized sentence model | 19,682 | 47.49% |
+
+In Chrome 159, offline with page scripts disabled, all 1,411 decisions in 184 valid input states matched the NumPy reference. The other ten cases covered empty or invalid input. Maximum absolute error was below 0.000005 across 47,104 first-step probabilities and 45,152 attention values. The standalone page is 7.84 MB uncompressed.
+
+Generating several words takes time. On a shared Apple M3 Mac in that run, Chrome’s median style recalculation time was 320 ms across 19 changes of next-word rank and 427 ms across 66 typed-field replacements. These timings exclude loading, layout and painting. Turn off **Finish sentence** for a single step.
+
+## Complete a word
+
+The word model predicts one letter at a time from the last eight characters.
 
 In this [23-second demo](https://github.com/user-attachments/assets/4ffdcacc-07e6-483e-9560-e767b6e0fb34), `comp` becomes `complete`. Watch what happens to `sty` when you switch off one attention head. The edit uses browser captures with a cursor overlay and condensed timing.
 
 https://github.com/user-attachments/assets/4ffdcacc-07e6-483e-9560-e767b6e0fb34
-
-## Try it
 
 Open either demo in desktop Chrome or download the corresponding HTML file for offline use.
 
@@ -58,9 +93,9 @@ The font splits large advances into smaller glyphs to avoid clipping at high zoo
 
 **Fit the weights in one file.** The checkpoint stores large tensors as signed 8-bit values with per-channel scales. Small biases remain floating point. The compiler offsets each letter-pair weight by 127 and packs three into a 24-bit integer. CSS unpacks just the selected rows. For example, the middle weight is `mod(round(down, var(--A0) / 256, 1), 256) - 127` before applying its scale. The complete typing demo is 1.93 MB uncompressed.
 
-## Measurements
+## Word model results
 
-Both models trained on the same 24,000 words. Each was scored on the same 1,000 held-out words, counting all 7,813 positions including word endings. Accuracy measures one next-token choice at a time.
+Both versions of the word completer trained on the same 24,000 words. Each was scored on the same 1,000 held-out words, counting all 7,813 positions including word endings. Accuracy measures one next-token choice at a time.
 
 | Predictor | Correct | Accuracy |
 | --- | ---: | ---: |
@@ -94,7 +129,23 @@ This is a word completer. It can invent spellings and has no sentence context. T
 
 ## Build and verify
 
-Python is only used for training, compilation and reference checks. Run these commands from the repository root with uv installed. The supplied checkpoint is sufficient to build both pages.
+Python is only used for training, compilation and reference checks. Run these commands from the repository root with uv installed. The supplied checkpoints are sufficient to build all three pages.
+
+### Sentence model
+
+```sh
+uv run --python 3.13 build_sentences.py
+uv run --python 3.13 sentences.py "the sun" "one day"
+uv run --python 3.13 sentences.py --rank 3 "a big"
+uv run --python 3.13 test_sentences.py
+uv run --python 3.13 verify_sentences.py
+```
+
+Open `check-sentences.html` in Chrome. It checks 52 predictions across six examples, including a generation that reaches the step limit. CSS compares every decision and attention value with Python and checks the full first-step distribution and top three IDs.
+
+To reproduce the held-out evaluation, run `uv run --python 3.13 sentences.py --evaluate`. To retrain, use `VECLIB_MAXIMUM_THREADS=1 OPENBLAS_NUM_THREADS=1 uv run --python 3.13 sentences.py --train`. Training replaces [sentence/model.json](sentence/model.json). Rebuild the page afterward. Both commands download and verify the sample unless you pass `--corpus /path/to/TinyStoriesV2-GPT4-train.txt`.
+
+### Word model
 
 ```sh
 uv run --python 3.13 build.py
@@ -107,7 +158,7 @@ Open the generated `check.html` in Chrome. Its 17 model cases compare the shippe
 
 For a one-step build in another directory, run `uv run --python 3.13 build.py --steps 1 --out-dir one-step`. The compiler targets this checkpoint format and architecture.
 
-### Training
+### Word model training
 
 The trainer takes the first 25,000 alphabetic entries of at least three letters from [Peter Norvig’s word frequency list](https://www.norvig.com/ngrams/), shuffles with a fixed seed and holds out the last 1,000 words. Training windows are sampled in proportion to frequency raised to 0.30. Training and held-out evaluation download the data if `count_1w.txt` is absent and verify its checksum.
 

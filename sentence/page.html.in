@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; script-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Aftertype · Sentence model</title>
+<style>
+@font-face{font-family:WordMeter;src:url(data:font/ttf;base64,{{FONT}}) format("truetype")}
+@counter-style word{system:fixed 0;symbols:"." {{FIRST}}}
+@counter-style initial-word{system:fixed 0;symbols:"" {{INITIAL}}}
+@counter-style next{system:fixed 0;symbols:"." {{REST}}}
+@counter-style extra{system:fixed 0;symbols:"" {{REST}}}
+@counter-style axis{system:fixed 0;symbols:"Pad" {{FIRST}}}
+{{MODEL}}
+</style>
+<style>
+:root{--ink:#162745;--blue:#244bea;--muted:#4c6386;--line:#bfcfea;--paper:#fff;--width:min(940px,100vw - 64px);--body:16px/1.4 "Helvetica Neue",Arial,sans-serif;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:#edf2f9;color:var(--ink);font:var(--body);-webkit-font-smoothing:antialiased}
+main{width:var(--width);margin:0 auto;padding:clamp(22px,4vh,48px) 0}
+header,footer,.brand,nav,.tools,.legend,.seeds,.toggle,.editor,.about{display:flex;align-items:center}
+header,footer,.tools,.about{justify-content:space-between}
+header{margin:0 3px 26px}
+.brand{margin:0;gap:12px;color:inherit;font-weight:700;font-size:31px;letter-spacing:-1.4px}
+.mark{display:flex;gap:3px;align-items:center;transform:skew(-12deg);margin-left:3px}
+.mark i{width:9px;height:16px;background:var(--blue);border-radius:2px}
+.mark i:nth-child(2){height:26px}.mark i:nth-child(3){height:34px}
+a{text-decoration:none;color:var(--blue)}a:hover{text-decoration:underline}
+nav{background:#dce6f7;border-radius:10px;padding:4px;font-size:14px;font-weight:500}
+nav>*{padding:7px 18px;border-radius:7px;color:var(--muted)}
+nav strong{color:var(--blue);background:#fff;box-shadow:0 1px 4px #25365c24;font-weight:600}
+input,label,button,summary{cursor:pointer}
+input{accent-color:var(--blue)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+button{font:inherit;background:none;border:0;padding:4px;color:var(--muted)}
+button:hover{color:var(--blue)}
+form{position:relative;overflow:clip;padding-bottom:6px}
+.seeds{gap:8px;padding:4px 2px 18px;flex-wrap:wrap}
+.seeds strong{font-size:15px;margin-right:5px}
+.seeds label,.choices label{position:relative;display:block}
+.seeds input,.choices input{position:absolute;opacity:0;width:100%;height:100%;inset:0;margin:0}
+.seeds label span{font-size:15px;display:block;padding:8px 17px;background:#fafcff;border-radius:22px;border:1px solid var(--line)}
+.seeds label:hover span,.choices label:hover .choice{border-color:#7994d6}
+.seeds input:checked+span{color:white;background:var(--blue);border-color:var(--blue)}
+.seeds input:focus-visible+span,.choices input:focus-visible+.choice{outline:2px solid var(--blue);outline-offset:2px}
+.seeds button{margin-left:auto;font-size:14px}
+.seeds button span{font-size:18px}
+.rail{width:max-content;min-width:1px;position:relative}
+/* Load Word Meter before the first valid input can trigger a measurement. */
+.rail::before{content:"0";font:64px/1 WordMeter;position:absolute;inset:0 auto auto 0;overflow:hidden;width:1px;height:1px;opacity:0;pointer-events:none}
+.measure{container-type:inline-size;width:100%}
+#prompt,.decode{font:64px/1 WordMeter;letter-spacing:0;word-spacing:0}
+.decode{width:var(--width)}
+#prompt{display:block;appearance:none;min-width:0;border:0;padding:0;margin:0;field-sizing:content;font-feature-settings:"ccmp" 1;height:1px;opacity:0;cursor:text;pointer-events:none}
+.first,.editor,.missing{font:var(--body)}
+form:not(:has(#custom:checked)) :is(#prompt,.editor,.missing){display:none}
+.editor{align-items:center;gap:15px;padding:1px 2px 15px;color:var(--muted);font-size:14px}
+.editor label,#prompt:is(:invalid,:placeholder-shown){width:min(288px,var(--width) - 4px);border:1px solid var(--line);border-radius:9px;background:white;height:44px;padding:0 13px;font:var(--body);line-height:42px;color:var(--ink)}
+#prompt:is(:invalid,:placeholder-shown){opacity:1;position:absolute;top:2px;left:2px;z-index:1;pointer-events:auto;field-sizing:fixed}
+#prompt:focus-visible{outline:none}
+#prompt:focus-visible:is(:invalid,:placeholder-shown),#prompt:focus-visible+.measure .editor label{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}
+.editor label{cursor:text}
+#prompt:focus+.measure .editor label::after{content:"";border-right:1px solid var(--ink)}
+.missing{display:none;background:white;padding:45px 24px;text-align:center;border:1px solid var(--line);border-radius:17px}
+form:has(#custom:checked) #prompt:is(:placeholder-shown,:invalid)+.measure .missing{display:block}
+form:has(#custom:checked) #prompt:is(:placeholder-shown,:invalid)+.measure .first{display:none}
+#prompt:invalid+.measure .missing strong::before{content:"Try a word from the vocabulary below."}
+#prompt:placeholder-shown+.measure .missing strong::before{content:"Try “the sky” or “she saw”."}
+.sheet{background:#fff;border:1px solid #bccdec;border-radius:22px;box-shadow:0 5px 0 #cfddf3;padding:21px 26px 17px}
+.tools,.legend,.toggle{color:var(--muted);font-size:14px;gap:20px}
+.legend span::before{content:"";display:inline-block;margin-right:7px;border-radius:50%;background:var(--ink);width:9px;height:9px}
+.legend span+span::before{background:var(--blue)}
+.toggle{gap:9px}
+#complete{appearance:none;padding:3px;margin:0;background:#a3b5d3;border-radius:12px;width:34px;height:20px}
+#complete::before{display:block;content:"";width:14px;height:14px;border-radius:50%;background:white}
+#complete:checked{background:var(--blue)}
+#complete:checked::before{margin-left:auto}
+.linebox{display:grid;place-items:center;min-height:clamp(170px,24vh,235px);padding:20px 0 30px}
+.line{font:normal clamp(42px,5.4vw,64px)/1.12 Georgia,"Times New Roman",serif;letter-spacing:-.037em;text-align:center;text-wrap:balance;max-width:100%;overflow-wrap:anywhere}
+.prefix::before{counter-reset:a var(--firstID) b var(--secondID);content:counter(a,initial-word) counter(b,extra)}
+.glyph::before{counter-reset:choice var(--winner);content:counter(choice,next);color:var(--blue)}
+.truncated{color:var(--muted)}
+@container style(--winner:0){.truncated{display:none}}
+form:has(#complete:not(:checked)) .advance{content-visibility:hidden;display:inline-block;width:0;height:0}
+.panels{display:grid;grid-template-columns:1fr 1.13fr;gap:6%;padding:32px 10px 17px}
+h2,p{margin:0}h2{font-size:22px;letter-spacing:-.7px}
+.panels p{font-size:14px;color:var(--muted);margin:3px 0 16px}
+.choices{display:grid;gap:7px}
+.choice{display:grid;grid-template-columns:1fr 1.6fr 60px;align-items:center;padding:10px 14px;gap:12px;border:1px solid var(--line);border-radius:11px;background:#f9fbff;color:var(--ink)}
+.choices input:checked+.choice{border-color:var(--blue);background:#e2ebff;box-shadow:inset 0 0 0 .5px var(--blue);color:#153cda}
+.choice b{font-size:17px}
+.choice b::before{counter-reset:choice var(--id);content:counter(choice,word)}
+.choice i{height:9px;border-radius:10px;background:#d8e3f6;overflow:hidden}
+.choice i::before{content:"";display:block;background:#7292e1;width:calc(100% * var(--chance));height:100%;border-radius:inherit}
+.choices input:checked+.choice i::before{background:var(--blue)}
+.choice em{font:500 15px/1.3 "Helvetica Neue",Arial,sans-serif;text-align:right;font-variant-numeric:tabular-nums}
+.choice em::before{--p:round(nearest,var(--chance) * 1000,1);counter-reset:w round(down,var(--p) / 10,1) f mod(var(--p),10);content:counter(w) "." counter(f) "%"}
+.head,.columns{display:grid;grid-template-columns:var(--label-width,78px) repeat(3,minmax(0,1fr));gap:5px;align-items:center;text-align:center;font-size:14px}
+.columns{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.columns span:nth-child(3)::before{counter-reset:w var(--c6);content:counter(w,axis)}
+.columns span:nth-child(4)::before{counter-reset:w var(--c7);content:counter(w,axis)}
+.head{margin-top:5px}
+@container style(--c6:0){
+  .head,.columns{grid-template-columns:var(--label-width,78px) repeat(2,minmax(0,1fr))}
+  .head span:nth-child(3),.columns span:nth-child(3){display:none}
+  .head .cell:nth-child(2){--a:calc(var(--pad) + var(--penultimate))}
+}
+.head span:first-child{display:flex;gap:7px;align-items:center}
+.head input{width:16px;height:16px;margin:0}
+.cell{--a:var(--pad);background:color-mix(in srgb,#e1e9f7,var(--blue) calc(100% * var(--a)));border-radius:6px;line-height:31px;color:color-mix(in srgb,var(--ink),white calc(100% * clamp(0,(var(--a) - .56) * 1000,1)));font-variant-numeric:tabular-nums}
+.cell::before{counter-reset:a round(nearest,var(--a) * 100,1);content:counter(a) "%"}
+.head:has(:not(:checked):is(input)) .cell{background:#dfe6f2;color:#526482}
+.head:has(:not(:checked):is(input)) .cell::before{content:"–"}
+.about{align-items:flex-start;gap:16px;border-top:1px solid var(--line);padding:15px 0;margin:0 10px;font-size:14px}
+summary{color:#1d43cc;font-weight:500}
+details[open]{flex:1}
+details p{max-width:66ch;margin:12px 0 0;line-height:1.55}
+.bank{word-spacing:3px;line-height:1.8;max-height:230px;overflow:auto;padding-right:8px}
+footer{margin:0 10px;color:var(--muted);font-size:13px;gap:8px}
+footer span:last-child::before{content:"";display:inline-block;width:7px;height:7px;background:#258170;border-radius:50%;margin-right:7px}
+@media(max-width:830px){
+  :root{--width:calc(100vw - 32px)}
+  .seeds{gap:6px}.seeds label span{font-size:14px;padding:7px 11px}
+  .panels{gap:20px}.choice{gap:6px;padding:10px}.choice b{font-size:15px}.head,.columns{font-size:12px;--label-width:68px}
+}
+@media(max-width:720px){
+  header{margin:0 2px 17px}.brand{font-size:24px;gap:8px}
+  .mark{gap:2px}.mark i{width:7px;height:13px}.mark i:nth-child(2){height:20px}.mark i:nth-child(3){height:26px}
+  nav{font-size:13px;padding:3px}nav>*{padding:6px 10px}
+  .seeds{padding:4px 3px 14px}.seeds strong{display:none}.seeds button{font-size:13px}
+  .sheet{padding:14px;border-radius:16px}
+  .line{font-size:clamp(32px,8.5vw,44px)}.linebox{min-height:160px;padding-bottom:19px}
+  .tools,.toggle,.legend{font-size:12px;gap:8px}.legend span::before{width:7px;height:7px;margin-right:4px}
+  #complete{width:30px;height:18px}#complete::before{width:12px;height:12px}
+  .panels{grid-template-columns:minmax(0,1fr);padding:24px 4px 12px;gap:25px}
+  .panels p{margin-bottom:12px;font-size:13px}h2{font-size:20px}
+  .editor{flex-direction:column;align-items:flex-start;gap:7px;font-size:13px}.editor label,#prompt:is(:invalid,:placeholder-shown){width:calc(var(--width) - 4px)}
+  .choice{grid-template-columns:1fr 1.6fr 52px;gap:12px}.choice b{font-size:16px}
+  .about,footer{margin:0 4px;flex-wrap:wrap}details[open]{flex-basis:100%}
+  footer{font-size:12px;flex-direction:column;align-items:flex-start}
+}
+@media(max-width:375px){.tools{flex-wrap:wrap}.seeds label span{padding:5px 9px}.brand{font-size:21px}.mark{display:none}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1 class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Aftertype</h1>
+  <nav aria-label="Models"><a href="index.html">Words</a><strong aria-current="page">Sentences</strong></nav>
+</header>
+<form autocomplete="off">
+  <input type="submit" disabled hidden>
+  <div class="seeds" role="radiogroup" aria-label="Sentence opening">
+    <strong>Start with</strong>{{STARTERS}}
+    <label><input type="radio" id="custom" name="seed" value="custom"><span>Type your own</span></label>
+    <button type="reset"><span aria-hidden="true">↺</span> Reset</button>
+  </div>
+  <div class="rail">
+    <input id="prompt" type="text" pattern="{{PATTERN}}" maxlength="{{LENGTH}}" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="Type one or two words" aria-label="Your first words" aria-describedby="help">
+    <div class="measure"><div class="decode">
+      <div class="editor"><label for="prompt"><span class="prefix"></span></label><span id="help">Use one or two words from the 255-word vocabulary.</span></div>
+      <div class="missing" aria-live="polite"><strong></strong></div>
+      <div class="step first">
+        <div class="sheet">
+          <div class="tools">
+            <div class="legend"><span>Your words</span><span>Prediction</span></div>
+            <label class="toggle"><input type="checkbox" id="complete" checked>Finish sentence</label>
+          </div>
+          <div class="linebox"><div class="line" aria-live="polite"><span class="prefix"></span>{{SUFFIX}}</div></div>
+        </div>
+        <div class="panels">
+          <section>
+            <h2>Choose the next word</h2>
+            <p>Pick a different word to change the ending.</p>
+            <div class="choices" role="radiogroup" aria-label="Next word by probability">{{CHOICES}}</div>
+          </section>
+          <section>
+            <h2>Attention</h2>
+            <p>Switch a head off to see its effect.</p>
+            <div class="columns"><span></span><span>Padding</span><span></span><span></span></div>
+            {{HEADS}}
+          </section>
+        </div>
+      </div>
+    </div></div>
+  </div>
+</form>
+<div class="about">
+  <details><summary>Vocabulary · 255 words</summary><p class="bank">{{WORDS}}</p></details>
+  <details><summary>How it works</summary>
+    <p>Choose an opening or type one or two words. A blank font turns each recognized word into a width. CSS recovers the word IDs from that measurement.</p>
+    <p>The model scores 255 words and a period. The selected rank stays active when you change the opening. Each later step takes the highest score and shifts the last eight words forward. A period ends the sentence. An ellipsis means it reached the 12-step limit.</p>
+    <p>The attention table shows the first prediction. The model sees eight positions. The padding column adds up the attention given to empty positions.</p>
+    <p>Training used short sentences from <a href="https://huggingface.co/datasets/roneneldan/TinyStories">TinyStories</a>. The model can repeat itself or write odd sentences. <a href="https://github.com/imranbarbhuiya/aftertype">Read the source</a>.</p>
+  </details>
+</div>
+<footer><span>{{COUNT}} parameters · 4 heads · 8-word context</span><span>CSS only · No JavaScript or Wasm</span></footer>
+</main>
+</body>
+</html>

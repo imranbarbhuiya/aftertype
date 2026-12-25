@@ -29,6 +29,8 @@ h1{font-size:31px;letter-spacing:-1.4px;line-height:1;font-weight:700}
 .logo i:nth-child(2){height:26px}
 .logo i:nth-child(3){height:34px}
 .subtitle{margin-left:6px;border-left:1px solid #adbbd2;padding-left:18px;color:#465878;font-size:15px}
+.sentences{margin-left:auto;margin-right:22px;font-size:15px;font-weight:500;text-decoration:none;color:var(--blue)}
+.sentences:hover{text-decoration:underline}
 summary{cursor:pointer;list-style:none;font-weight:500;color:var(--blue);font-size:15px}
 summary::-webkit-details-marker{display:none}
 summary::after{content:"+";padding-left:7px}
@@ -48,7 +50,13 @@ footer span:last-child::before{content:"";display:inline-block;width:7px;height:
   header{margin:0 3px 18px}
   h1{font-size:26px}.logo{transform:scale(.85) skew(-12deg)}.maker{gap:6px}
   .subtitle{display:none}
+  .sentences{margin-right:14px}
+  .sentences,summary{font-size:13px}
   footer{flex-direction:column;gap:8px;margin:0 4px;font-size:12px}
+}
+@media(max-width:380px){
+  .maker h1{font-size:23px}.sentences{margin-right:10px}
+  .logo{display:none}
 }
 </style>
 </head>
@@ -56,6 +64,7 @@ footer span:last-child::before{content:"";display:inline-block;width:7px;height:
 <main>
   <header>
     <div class="maker"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span><h1>Aftertype</h1><div class="subtitle">A tiny language model in CSS</div></div>
+    <a class="sentences" href="sentences.html">Sentences</a>
     <details>
       <summary>How it works</summary>
       <aside class="explain">

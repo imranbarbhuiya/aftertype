@@ -6,20 +6,19 @@
 
 import argparse
 from base64 import b64encode
-from itertools import chain
 from pathlib import Path
 from string import ascii_lowercase
 
 import checkpoint
 import typing_input
+from network_css import network, packed_weights, stylesheet
 from typefont import build_font
 
 Q = checkpoint.read()
 P = {name: entry["values"] for name, entry in Q.items()}
 BANKS = sum(name.startswith("pair") for name in P)
 
-T, V, H, D, F = len(P["pos"]), len(P["out"]), len(P["pos"][0]), len(P["q"][0][0]), len(P["bias"])
-C = H * D
+T, V, H = len(P["pos"]), len(P["out"]), len(P["pos"][0])
 STEPS = 12
 TAPS = 8
 ALPH = "." + ascii_lowercase
@@ -34,22 +33,6 @@ def register(name, kind="number"):
 def declare(name, expr, kind="number"):
     register(name, kind)
     return f"  --{name}: {expr};"
-
-
-def prop(n):
-    return f"var(--{n})"
-
-
-def weighted(names, weights):
-    return " + ".join(f"{prop(n)} * {w}" for n, w in zip(names, weights, strict=True))
-
-
-def total(names):
-    return " + ".join(map(prop, names))
-
-
-def maximum(names):
-    return "max(" + ", ".join(map(prop, names)) + ")"
 
 
 def input_rules():
@@ -122,13 +105,7 @@ def pair_rules():
         for earlier in range(V):
             rules.append(f"@container style(--c{T - i - 2}: {earlier}) {{")
             for later in range(V):
-                values = rows[earlier * V + later]
-                # Pack three signed weights in each exactly representable 24-bit integer.
-                packed = [
-                    sum((v + 127) << (8 * k) for k, v in enumerate(values[start : start + 3]))
-                    for start in range(0, F, 3)
-                ]
-                declarations = "".join(f"--{chr(65 + i)}{j}:{n};" for j, n in enumerate(packed))
+                declarations = packed_weights(i, rows[earlier * V + later])
                 rules.append(
                     f" @container style(--c{T - i - 1}: {later}) {{ .step {{{declarations}}} }}"
                 )
@@ -140,93 +117,8 @@ def css():
     rules.clear()
     input_rules()
     pair_rules()
-    rules.append("/* One-hot token projections. Only the newest token supplies the query. */")
-    for t in range(T):
-        for i in range(V):
-            rules.append(f"@container style(--c{t}: {i}) {{ .step {{")
-            for key in ("k", "v", "q") if t == T - 1 else ("k", "v"):
-                flat = chain.from_iterable(P[key][i])
-                prefix = key if key == "q" else f"{key}{t}_"
-                rules.append("  " + " ".join(f"--{prefix}{j}:{v};" for j, v in enumerate(flat)))
-            if t == T - 1:
-                rules.append("  " + " ".join(f"--skip{j}:{v};" for j, v in enumerate(P["skip"][i])))
-            rules.append("} }")
-    rules.append("/* Each nested .step reuses this block. */\n.step {")
-    rules.append("  " + " ".join(f"--old{i}:var(--c{i});" for i in range(1, T)))
-    rules.append("  /* Softmax over positions, independently per head. */")
-    qk = [
-        a * b
-        for a, b in zip(
-            chain.from_iterable(Q["q"]["scale"]), chain.from_iterable(Q["k"]["scale"]), strict=True
-        )
-    ]
-    for h in range(H):
-        for t in range(T):
-            dot = " + ".join(
-                f"var(--q{j}) * var(--k{t}_{j}) * {qk[j]:.10g}" for j in range(h * D, (h + 1) * D)
-            )
-            rules.append(declare(f"s{h}{t}", f"calc(({dot}) / sqrt({D}) + {P['pos'][t][h]})"))
-        rules.append(declare(f"peak{h}", maximum(f"s{h}{t}" for t in range(T))))
-        for t in range(T):
-            rules.append(declare(f"e{h}{t}", f"exp(var(--s{h}{t}) - var(--peak{h}))"))
-        rules.append(declare(f"sum{h}", f"calc({total(f'e{h}{t}' for t in range(T))})"))
-        for t in range(T):
-            rules.append(declare(f"a{h}{t}", f"calc(var(--e{h}{t}) / var(--sum{h}))"))
-    rules.append("  /* Concatenate attention outputs and add the most recent token embedding. */")
-    for j in range(C):
-        h = j // D
-        expr = " + ".join(f"var(--a{h}{t}) * var(--v{t}_{j})" for t in range(T))
-        rules.append(
-            declare(
-                f"x{j}",
-                f"calc(var(--skip{j}) * {Q['skip']['scale'][j]:.10g} + var(--on{h},0) * {Q['v']['scale'][h][j % D]:.10g} * ({expr}))",
-            )
-        )
-    rules.append("  /* ReLU feed-forward layer. */")
-    x = [f"x{j}" for j in range(C)]
-    for j, col in enumerate(zip(*P["up"])):
-        local = " + ".join(
-            f"(mod(round(down,var(--{chr(65 + i)}{j // 3}) / {256 ** (j % 3)},1),256) - 127) * {Q[f'pair{i}']['scale'][j]:.10g}"
-            for i in range(BANKS)
-        )
-        rules.append(
-            declare(
-                f"h{j}",
-                f"max(0, {P['bias'][j]} + {local} + ({weighted(x, col)}) * {Q['up']['scale'][j]:.10g})",
-            )
-        )
-    rules.append("  /* Residual readout and deterministic argmax. Ties favor lower token IDs. */")
-    for j, col in enumerate(zip(*P["down"])):
-        terms = []
-        for off in range(0, F, 32):
-            name = f"part{j}_{off}"
-            terms.append(name)
-            dot = weighted([f"h{i}" for i in range(off, off + 32)], col[off : off + 32])
-            rules.append(declare(name, f"calc({dot})"))
-        skip = weighted(x, [row[j] for row in P["direct"]])
-        rules.append(
-            declare(
-                f"z{j}",
-                f"calc({P['out'][j]} + ({skip}) * {Q['direct']['scale'][j]:.10g} + ({total(terms)}) * {Q['down']['scale'][j]:.10g})",
-            )
-        )
-    rules.append(declare("best", maximum(f"z{i}" for i in range(V))))
-    penalty = ", ".join(f"{i} + 27 * sign(var(--best) - var(--z{i}))" for i in range(V))
-    rules.append(declare("winner", f"min({penalty})", "integer"))
-    rules.append(
-        "}\n.first { /* Only the visible next-token distribution needs a final softmax. */"
-    )
-    for i in range(V):
-        rules.append(declare(f"w{i}", f"exp(var(--z{i}) - var(--best))"))
-    rules.append(declare("den", f"calc({total(f'w{i}' for i in range(V))})"))
-    for i in range(V):
-        rules.append(declare(f"p{i}", f"calc(var(--w{i}) / var(--den))"))
-    rules.append("}")
-    registers = [
-        f'@property --{name} {{ syntax:"<{kind}>"; inherits:true; initial-value:0 }}'
-        for name, kind in typed.items()
-    ]
-    return "\n".join(registers + rules)
+    network(Q, rules, declare)
+    return stylesheet(typed, rules)
 
 
 def keyboard():

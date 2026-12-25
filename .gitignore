@@ -3,6 +3,7 @@ __pycache__/
 .DS_Store
 count_1w.txt
 check.html
+check-sentences.html
 .ruff_cache/
 .wrangler/
 dist/

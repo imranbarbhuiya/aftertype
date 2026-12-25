@@ -4,13 +4,13 @@ import json
 from pathlib import Path
 
 
-def save(params, path):
+def encode(params):
     import numpy as np
 
     tensors = {}
     for name, values in params.items():
         # One scale per projection output. Keep small parameters in floating point.
-        if values.size < 256:
+        if values.ndim == 1 or values.size < 256:
             tensors[name] = {"values": values.astype(float).round(8).tolist()}
             continue
         scale = np.abs(values).max(axis=0).astype(float) / 127
@@ -19,7 +19,11 @@ def save(params, path):
             "scale": scale.tolist(),
             "values": np.rint(values / scale).astype("int8").tolist(),
         }
-    Path(path).write_text(json.dumps(tensors, separators=(",", ":")) + "\n")
+    return tensors
+
+
+def save(params, path):
+    Path(path).write_text(json.dumps(encode(params), separators=(",", ":")) + "\n")
 
 
 def read(path="weights.json"):
@@ -27,9 +31,13 @@ def read(path="weights.json"):
 
 
 def load(path="weights.json"):
+    return decode(read(path))
+
+
+def decode(tensors):
     import numpy as np
 
     return {
         name: np.array(entry["values"], dtype=float) * entry.get("scale", 1)
-        for name, entry in read(path).items()
+        for name, entry in tensors.items()
     }

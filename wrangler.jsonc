@@ -7,7 +7,7 @@
     { "pattern": "aftertype.parbez.me", "custom_domain": true }
   ],
   "build": {
-    "command": "mkdir -p dist && cp index.html tap.html _headers dist/"
+    "command": "mkdir -p dist && cp index.html tap.html sentences.html _headers dist/"
   },
   "assets": {
     "directory": "./dist",
