@@ -2,7 +2,7 @@
 # requires-python = ">=3.12"
 # dependencies = ["numpy==2.5.5"]
 # ///
-"""Train a eight-letter, single-block causal attention model and save its parameters."""
+"""Train an eight-letter, single-block causal attention model and save its parameters."""
 
 from hashlib import sha256
 from pathlib import Path
@@ -53,26 +53,27 @@ def data():
     return windows(words[:24000]), windows(words[24000:])
 
 
-def initialize(rng):
+def initialize(rng, vocab=V, hidden=F, depth=D, rows=(V * V,) * BANKS):
+    channels = H * depth
+
     def rand(*shape, sd=0.4):
         return rng.normal(0, sd, shape).astype("f")
 
     params = {
-        "q": rand(V, H, D),
-        "k": rand(V, H, D),
-        "v": rand(V, H, D),
+        "q": rand(vocab, H, depth),
+        "k": rand(vocab, H, depth),
+        "v": rand(vocab, H, depth),
         "pos": rand(T, H, sd=0.9),
-        "skip": rand(V, C),
-        "up": rand(C, F, sd=(2 / C) ** 0.5),
-        "bias": np.zeros(F, "f"),
-        "down": rand(F, V, sd=F**-0.5),
-        "out": np.zeros(V, "f"),
-        "direct": rand(C, V, sd=C**-0.5),
+        "skip": rand(vocab, channels),
+        "up": rand(channels, hidden, sd=(2 / channels) ** 0.5),
+        "bias": np.zeros(hidden, "f"),
+        "down": rand(hidden, vocab, sd=hidden**-0.5),
+        "out": np.zeros(vocab, "f"),
+        "direct": rand(channels, vocab, sd=channels**-0.5),
     }
 
-    # Each of three adjacent pairs selects one learned residual for the hidden layer.
-    for i in range(BANKS):
-        params[f"pair{i}"] = np.zeros((V * V, F), "f")
+    for i, size in enumerate(rows):
+        params[f"pair{i}"] = np.zeros((size, hidden), "f")
     return params
 
 
@@ -81,18 +82,21 @@ def softmax(x, axis):
     return e / e.sum(axis=axis, keepdims=True)
 
 
-def forward(p, tokens, target=None, rng=None, heads=None):
+def forward(p, tokens, target=None, rng=None, heads=None, *, suffixes=None):
     # Compute only the last query. All keys are in its causal past or present.
     if heads is not None and target is not None:
         raise ValueError("Head masking is for inference only")
+    _, heads_n, depth = p["q"].shape
     last = tokens[:, -1]
     q, k, v = p["q"][last], p["k"][tokens], p["v"][tokens]
-    score = np.einsum("bthd,bhd->bth", k, q) * D**-0.5 + p["pos"]
+    score = np.einsum("bthd,bhd->bth", k, q) * depth**-0.5 + p["pos"]
     a = softmax(score, 1)
     weights = a if heads is None else a * np.asarray(heads)
-    x = np.einsum("bth,bthd->bhd", weights, v).reshape(-1, C) + p["skip"][last]
+    x = np.einsum("bth,bthd->bhd", weights, v).reshape(len(tokens), -1) + p["skip"][last]
     pre = x @ p["up"] + p["bias"]
-    pairs = [tokens[:, -i - 2] * V + tokens[:, -i - 1] for i in range(BANKS)]
+    pairs = suffixes
+    if pairs is None:
+        pairs = [tokens[:, -i - 2] * V + tokens[:, -i - 1] for i in range(BANKS)]
     for i, ids in enumerate(pairs):
         pre += p[f"pair{i}"][ids]
     h = np.maximum(0, pre)
@@ -111,11 +115,11 @@ def forward(p, tokens, target=None, rng=None, heads=None):
     dh = (dy @ p["down"].T) * (h > 0) * keep
     g["up"], g["bias"] = x.T @ dh, dh.sum(0)
     dx = dh @ p["up"].T + dy @ p["direct"].T
-    dxh = dx.reshape(-1, H, D)
+    dxh = dx.reshape(-1, heads_n, depth)
     da = np.einsum("bhd,bthd->bth", dxh, v)
     ds = a * (da - (a * da).sum(axis=1, keepdims=True))
     g["pos"] = ds.sum(0)
-    ds *= D**-0.5
+    ds *= depth**-0.5
 
     def collect(name, ids, deriv):
         grad = np.zeros_like(p[name])
@@ -131,23 +135,32 @@ def forward(p, tokens, target=None, rng=None, heads=None):
     return g
 
 
+def adam(p):
+    m, v = ({n: np.zeros_like(w) for n, w in p.items()} for _ in range(2))
+
+    def update(grads, lr, i):
+        for name, w in p.items():
+            g = grads[name]
+            m[name] = 0.9 * m[name] + 0.1 * g
+            v[name] = 0.99 * v[name] + 0.01 * g * g
+            w -= lr * (m[name] / (1 - 0.9**i)) / (np.sqrt(v[name] / (1 - 0.99**i)) + 1e-8)
+
+    return update
+
+
 def train(steps=10000):
     (train_x, mass), (test_x, _) = data()
     print(f"{len(train_x)} train, {len(test_x)} test windows")
     rng = np.random.default_rng(SEED)
     p = initialize(rng)
-    m, v = ({n: np.zeros_like(w) for n, w in p.items()} for _ in range(2))
+    update = adam(p)
     print(sum(w.size for w in p.values()), "parameters")
     sampling = np.cumsum(mass)
     for i in range(1, steps + 1):
         batch = train_x[sampling.searchsorted(rng.random(320))]
         grads = forward(p, batch[:, :T], batch[:, T], rng=rng)
         lr = 0.006 * min(1, (steps - i) / 3500 + 0.07)
-        for name, w in p.items():
-            g = grads[name]
-            m[name] = 0.9 * m[name] + 0.1 * g
-            v[name] = 0.99 * v[name] + 0.01 * g * g
-            w -= lr * (m[name] / (1 - 0.9**i)) / (np.sqrt(v[name] / (1 - 0.99**i)) + 1e-8)
+        update(grads, lr, i)
         if i % 1000 == 0 or i == steps:
             probs, _ = forward(p, test_x[:, :T])
             acc = (probs.argmax(1) == test_x[:, T]).mean()
