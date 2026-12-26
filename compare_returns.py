@@ -207,7 +207,7 @@ def compare(model):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", choices=("roles", "events", "both"), default="both")
+    parser.add_argument("--model", choices=("roles", "events", "spatial", "both"), default="both")
     args = parser.parse_args()
     if args.model in ("roles", "both"):
         import role_stories
@@ -219,3 +219,8 @@ if __name__ == "__main__":
 
         print("Events")
         compare(event_stories)
+    if args.model == "spatial":
+        import spatial_stories
+
+        print("Spatial")
+        compare(spatial_stories)

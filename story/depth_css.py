@@ -15,6 +15,7 @@ from story import (
     object_css,
     role_css,
     sampling,
+    spatial_css,
 )
 from story.depth import (
     CONTEXT,
@@ -114,6 +115,10 @@ def network(weights, words, rules, declare, typed, local):
     replay = "eventIn" in weights
     if replay:
         event_css.stream(weights, words, rules, typed, local)
+    spatial = "spaceIn" in weights
+    priority = "spatialChoice" if spatial else "eventAnswer"
+    if spatial:
+        locations = spatial_css.stream(weights, words, rules, typed, local)
     aligned = "roleInput" in weights
     if aligned:
         answers = role_css.cache(words, rules, typed, local)
@@ -216,9 +221,11 @@ def network(weights, words, rules, declare, typed, local):
     if objects:
         object_css.read(weights, roles, var, linear)
     if aligned:
-        role_css.retrieve(weights, var, replay=replay)
+        role_css.retrieve(weights, var, priority=priority if replay else None)
         if replay:
             event_css.retrieve(weights, var)
+        if spatial:
+            spatial_css.retrieve(weights, var)
         role_css.ceiling(VOCAB, var)
     output = "final"
     if experts:
@@ -242,7 +249,7 @@ def network(weights, words, rules, declare, typed, local):
         change = sampling.adjust(i, CONTEXT - 1)
         correction = object_css.adjust(i, roles[i]) if objects else ""
         if replay and roles[i] == object_css.PERSON:
-            correction = f" + if(style(--eventAnswer:0):calc(0{correction});else:0)"
+            correction = f" + if(style(--{priority}:0):calc(0{correction});else:0)"
         if not aligned:
             change += correction
         if i in sampling.EMIT:
@@ -273,8 +280,8 @@ def network(weights, words, rules, declare, typed, local):
         if aligned:
             var(f"raw{i}", score)
             lift = role_css.adjust(i) if i in answers else ""
-            if replay and roles[i] == object_css.PERSON:
-                lift += event_css.adjust(i)
+            if replay and (roles[i] == object_css.PERSON or (spatial and i in locations)):
+                lift += event_css.adjust(i, priority)
             score = f"calc(var(--raw{i}){lift}{costs})"
         var(f"z{i}", score)
     valid = [i for i in range(VOCAB) if i not in (PAD, UNKNOWN)]

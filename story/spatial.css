@@ -1,0 +1,14 @@
+.spatial,.route{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
+.spatial{width:100%;padding-bottom:10px;border-bottom:1px solid #d6e1f3}
+.route{gap:6px 9px}
+.hop{display:inline-flex;align-items:center;gap:9px;counter-reset:location var(--place)}
+.hop::after{content:counter(location,word)}
+.hop:first-child{font-weight:600;color:var(--ink)}
+.hop:not(:first-child)::before{content:"→";color:#65809f}
+.no-route,.route-off{display:none}
+@container style(--spatialAnswer:0){.route{display:none}.no-route{display:block}}
+@container not style(--spatialAnswer:0){.ownership :is(.no-event,.no-link,.evidence,.journey,.trail){display:none}}
+main:has(#spatial:not(:checked)) .route-off{display:block}
+main:has(#spatial:not(:checked)) :is(.route,.no-route){display:none}
+@media(max-width:550px){.route,.hop{gap:5px 7px}.event-log{border:0;padding:0;width:auto;margin:0}.ownership{column-gap:12px}}
+@media(hover:none){.help::before{content:"Change Mia to Ben to see where the key went."}}

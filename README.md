@@ -4,9 +4,66 @@
 
 Aftertype runs trained language models in the browser’s CSS engine. In desktop Chrome, type an opening in the text field and press Tab. CSS computes attention, next-token probabilities and a new draw for each generated word or period. Each demo is a single HTML file you can open offline. There’s no JavaScript, WebAssembly, inference server or separate download for the weights.
 
+## Where did the key go?
+
+Open [Spatial memory](https://aftertype.parbez.me/) in desktop Chrome or save [index.html](index.html) for offline use. The opening story puts a key inside a box, the box inside a bag, and the bag in one of two people's hands.
+
+> The key was in a box. The box was in a bag. Mia took the bag. Ben ran to the park. Mia ran to the beach. The key was now at the **beach**.
+
+Change only `Mia took` to `Ben took` and press Tab. The two people still run to the same places, but the first prediction changes from **beach** (86.3%) to **park** (91.2%). The arrows show the path the model followed. With Mia carrying the bag, it reads **key → box → bag → Mia → beach**.
+
+Try these edits on the original opening.
+
+- End with `The key was still inside the` to stop at the first container, **box**.
+- Switch **Spatial** off. The previous model picks **box** even when asked for the destination.
+- Try `Tom had a bag. The key was in the bag. Tom went to the store. He dropped the bag. Tom went to the park. The key was now at the`. Remove `He dropped the bag.` to change the answer from **store** to **park**.
+
+These are first predictions before sampling. Set **Temperature** to **Off** for the highest-scoring word.
+
+### What does it learn?
+
+Spatial adds **3,530 trained parameters** to the frozen Story events model, for **1,330,502** in total. A [32-unit ReLU network](story/spatial.json) reads short clauses. Its inputs are counts of [word classes](story/spatial.py), the final class or a boundary marker, and whether a person appears before the action. Names and objects keep their own IDs for lookup. The classifier sees only their classes.
+
+The [trainer](train_spatial.py) uses 114,688 synthetic observations of individual clauses and 171,317 prefixes from the training stories that teach the reader to pass. It never trains on a complete route or its final answer. At a boundary it can record a person moving, an object changing places or hands, or a person carrying an object. It can also skip the clause. An unfinished phrase can request the immediate container, the outer location or neither.
+
+The network chooses the operation. The [CSS compiler](story/spatial_css.py) implements the following rules with custom properties and style queries.
+
+1. Keep up to twelve updates from complete clauses of at most 16 tokens inside the selected 32- or 128-token context. Discard a fact when its left boundary leaves the window.
+2. Replay the updates in order. A pickup links the bag to its carrier. A move changes the carrier’s location, so the bag and everything in it move together. A drop replaces the link to the carrier with their location at that moment.
+3. Follow the newest link for each word, up to six links. An outer-location query with a cycle, an unresolved carrier or a path beyond that limit gets no extra score. An immediate-container query follows just one link.
+4. A location answer takes priority over the Events, Roles and owner name scores. It can raise one score by at most 14 and at most 2 above the previous highest score. Without a location answer the existing readers still run.
+
+### How often does it follow the right route?
+
+The [location test](compare_spatial.py) uses 48 situations with two versions apiece, tested both nearby and after a delay. For the distant versions, neither possible answer is in the final 32 tokens and that suffix is identical within each pair. A pair counts only when **both** top predictions are right over the full vocabulary. The tests were written independently and scored after the checkpoint and lookup rules were frozen.
+
+| Pairs solved | Events | Spatial |
+| --- | ---: | ---: |
+| Person moves | 12/16 | 16/16 |
+| Object travels with a person | 4/16 | 16/16 |
+| Object changes hands | 0/16 | 16/16 |
+| Object stays behind | 7/16 | 15/16 |
+| Outer building | 0/16 | 14/16 |
+| Container | 14/16 | 16/16 |
+| **Total** | **37/96** | **93/96** |
+
+Individual answers improved from 100/192 to 187/192. For 16 additional pairs with an irrelevant edit, both answers stayed correct in 16/16 pairs, up from 11/16.
+
+A separate [route test](compare_routes.py) swaps two containers along a path while keeping both destinations fixed. It reuses eight scenes and includes walks with three to six links, a second move and a drop followed by a move. Spatial got all 96 outer locations right, up from zero. Both models got all 32 immediate containers right. These controlled stories assume that possessions travel with the carrier until released.
+
+**Where it breaks.** The query `The building with the shell was the` can fail after `The jar held a shell. The bag held the jar. Tom took the bag to the house. Sue left the barn.` The model handles “the shell was in the jar” better than “the jar held a shell.” Objects with the same noun share a key. An unnamed actor generally defaults to the last recorded actor or recipient. The reader treats “it” as the most recently tracked item. It cannot infer coordinates or plan a route through a map.
+
+### Cost and regressions
+
+Both versions got **87,491 of 169,754** held-out TinyStories predictions right (51.540%). Both perplexities round to 7.1436. Spatial identified 30 possible queries and supplied a location just once. The earlier [return](compare_returns.py), [reversal](compare_stack.py) and [handoff](compare_updates.py) scores held at 168/168, 60/60 and 44/64. The uncompressed file grew by 0.21 MB to 18.40 MB.
+
+With networking and page scripts disabled, Chrome 159 passed all 39 [compiled checks](verify_stories.py). Across 32 settings at widths of 390 and 1,280 pixels, all 42 generated tokens matched Python. The maximum absolute error was below 0.000008 for 32,832 first-token probabilities and 9,576 attention values.
+
+On a shared Apple M3 Mac, I alternated offline pages and entered the Jerry prompt below with a lowercase initial `j`, temperature 0.6 and seed 27164. Both models generated the same seven tokens. Across three edits each, the median time from Tab to completion was 4.74 s for Events (4.49–5.23 s) and 5.62 s for Spatial (4.92–6.51 s). Device load matters. On a separate 110-token prompt at 390 pixels, switching back to 128 tokens took 83 s under heavy memory pressure and 3.9 s on a quieter run.
+
 ## Who got the ball back?
 
-Open [Story events](https://aftertype.parbez.me/) in Chrome or save [index.html](index.html) for offline use. The opening ends just before a name.
+Open [Story events](https://aftertype.parbez.me/events) in Chrome or save [events.html](events.html) for offline use. The opening ends just before a name.
 
 > Jerry kicked the ball. Timmy caught it. He gave it to Lily. Lily gave it back. The ball was now with **Timmy**.
 
@@ -97,7 +154,7 @@ With JavaScript and networking disabled, Chrome passed all 56 [compiled checks](
 
 ### Can I try it on an iPhone?
 
-On a compatible iPhone, open [Stories](https://aftertype.parbez.me/) and tap **Timmy** or **Ben**. On [Story roles](https://aftertype.parbez.me/roles), use **Star** or **Fish**. On [Mixture of experts](https://aftertype.parbez.me/experts), the buttons are **Gave** and **Showed**. These buttons supply the opening tokens. The same full model calculates the next word on the phone. It starts with one prediction so you can check the answer quickly. Choose a sentence length to continue.
+On a compatible iPhone, open [Stories](https://aftertype.parbez.me/) and tap **Mia** or **Ben**. On [Story events](https://aftertype.parbez.me/events), use **Timmy** or **Ben**. On [Story roles](https://aftertype.parbez.me/roles), use **Star** or **Fish**. On [Mixture of experts](https://aftertype.parbez.me/experts), the buttons are **Gave** and **Showed**. These buttons supply the opening tokens. The same full model calculates the next word on the phone. It starts with one prediction so you can check the answer quickly. Choose a sentence length to continue.
 
 Choose **Custom** to enter up to six words, one per box, then tap **Generate**. Empty boxes are skipped. A period takes one box and words outside the vocabulary appear as `?`. Longer prompts work in desktop Chrome.
 
@@ -216,8 +273,9 @@ The [word groups](story/objects.py) are hand-defined. They include 83 object wor
 | Mixture of experts | 1,315,643 | 51.542% |
 | Story roles | 1,322,001 | 51.540% |
 | Story events | 1,326,972 | 51.540% |
+| Spatial memory | 1,330,502 | 51.540% |
 
-All eight rows use the same 169,754 targets from 1,024 held-out TinyStories passages. Moving from Associative memory to Object memory added 12,307 parameters and lost 12 correct predictions overall. Perplexity went from 7.8928 to 7.8938. Across the same 160 sampled stories, 59 repeated a three-token sequence, up from 58. The model still loses the plot.
+All nine rows use the same 169,754 targets from 1,024 held-out TinyStories passages. Moving from Associative memory to Object memory added 12,307 parameters and lost 12 correct predictions overall. Perplexity went from 7.8928 to 7.8938. Across the same 160 sampled stories, 59 repeated a three-token sequence, up from 58. The model still loses the plot.
 
 ### Testing changes of owner
 
@@ -486,7 +544,7 @@ In a separate local Chrome 159 run with page scripts and networking disabled, al
 
 The demo can still use substantial browser memory. Try **Next token** for a cheaper preview.
 
-**Hosting note.** The homepage, [Story roles](https://aftertype.parbez.me/roles), [Mixture of experts](https://aftertype.parbez.me/experts), [Object memory](https://aftertype.parbez.me/objects), [Associative memory](https://aftertype.parbez.me/associations), [Story memory](https://aftertype.parbez.me/memory), [Two blocks](https://aftertype.parbez.me/deep), [Sampling](https://aftertype.parbez.me/sampling) and [Long stories](https://aftertype.parbez.me/long) allow HTTP compression. On Cloudflare, a configuration rule disables Real User Monitoring for the exact hostname `aftertype.parbez.me` so the edge does not inject an analytics script. If you host a copy with automatic analytics, disable injection for your hostname or keep `no-transform` on these pages too. The [earlier demos](_headers) still use `no-transform`.
+**Hosting note.** The homepage, [Story events](https://aftertype.parbez.me/events), [Story roles](https://aftertype.parbez.me/roles), [Mixture of experts](https://aftertype.parbez.me/experts), [Object memory](https://aftertype.parbez.me/objects), [Associative memory](https://aftertype.parbez.me/associations), [Story memory](https://aftertype.parbez.me/memory), [Two blocks](https://aftertype.parbez.me/deep), [Sampling](https://aftertype.parbez.me/sampling) and [Long stories](https://aftertype.parbez.me/long) allow HTTP compression. On Cloudflare, a configuration rule disables Real User Monitoring for the exact hostname `aftertype.parbez.me` so the edge does not inject an analytics script. If you host a copy with automatic analytics, disable injection for your hostname or keep `no-transform` on these pages too. The [earlier demos](_headers) still use `no-transform`.
 
 ### Two-sentence version
 
@@ -627,6 +685,22 @@ This is a word completer. It can invent spellings and has no sentence context. T
 
 Python is only used for training, compilation and reference checks. Run these commands from the repository root with uv installed. The supplied checkpoints are sufficient to build the model demos. The [archive](attempts.html) and [original prototype](first.html) are static files.
 
+### Spatial memory
+
+```sh
+uv run --python 3.13 build_stories.py --spatial
+uv run --python 3.13 test_spatial.py
+uv run --python 3.13 compare_spatial.py
+uv run --python 3.13 compare_routes.py
+uv run --python 3.13 compare_updates.py --model spatial
+uv run --python 3.13 compare_returns.py --model spatial
+uv run --python 3.13 compare_stack.py --model spatial
+uv run --python 3.13 memory_stories.py --spatial --evaluate
+uv run --python 3.13 verify_stories.py --spatial
+```
+
+Open `check-spatial.html` in Chrome to compare CSS against the [Python reference](spatial_stories.py). Each step checks the reader decision, predicted location and the full path as well as the previous readers. To try a prompt, run `uv run --python 3.13 memory_stories.py --spatial --temperature 0.6 "Your opening"`. To retrain just this reader, run `uv run --python 3.13 train_spatial.py` and rebuild.
+
 ### Story events
 
 ```sh
@@ -642,7 +716,7 @@ uv run --python 3.13 compare_memory.py --model events --stories
 uv run --python 3.13 verify_stories.py --events
 ```
 
-Open `check-events.html` in Chrome. It compares the compiled homepage with [Python](event_stories.py), including the reader’s decision, answer and four history positions at each step. To replay an opening, use `uv run --python 3.13 memory_stories.py --events --temperature 0.6 "Your opening"`. To retrain the reader, run `uv run --python 3.13 train_events.py` and rebuild the page.
+Open `check-events.html` in Chrome. It compares the archived Events page with [Python](event_stories.py), including the reader’s decision, answer and four history positions at each step. To replay an opening, use `uv run --python 3.13 memory_stories.py --events --temperature 0.6 "Your opening"`. To retrain the reader, run `uv run --python 3.13 train_events.py` and rebuild the page.
 
 ### Story roles
 
@@ -747,7 +821,7 @@ uv run --python 3.13 verify_stories.py --sample
 uv run --python 3.13 verify_stories.py
 ```
 
-The build writes `index.html`, `roles.html`, `experts.html`, `objects.html`, `associations.html`, `memory.html`, `deep.html`, `sampling.html`, `stories.html` and `long.html`. To replay a run, use the seed shown on the page and the same prompt, temperature, length and repeat setting. Add `--rank 1`, `--rank 2` or `--rank 3` for a forced first choice. The CLI assumes all heads are active and prints vocabulary words in lowercase.
+The build writes `index.html`, `events.html`, `roles.html`, `experts.html`, `objects.html`, `associations.html`, `memory.html`, `deep.html`, `sampling.html`, `stories.html` and `long.html`. To replay a run, use the seed shown on the page and the same prompt, temperature, length and repeat setting. Add `--rank 1`, `--rank 2` or `--rank 3` for a forced first choice. The CLI assumes all heads are active and prints vocabulary words in lowercase.
 
 Open `check-sampling.html` in Chrome for 62 green checks of the eight-token sampler, or `check-stories.html` for 60 checks of the earlier two-sentence version. They cover all eight decoded IDs, the first-step distribution, the top three choices and each step’s winner and attention values.
 

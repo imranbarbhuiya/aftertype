@@ -40,6 +40,8 @@ from story import (
     role_ui,
     roles,
     sampling,
+    spatial,
+    spatial_ui,
     wordfont,
 )
 
@@ -137,7 +139,9 @@ def build(
     routed=False,
     aligned=False,
     replay=False,
+    locations=False,
 ):
+    replay = replay or locations
     aligned = aligned or replay
     routed = routed or aligned
     updates = updates or routed
@@ -155,7 +159,9 @@ def build(
         if classic
         else sampling.LONG_LIMIT
     )
-    if replay:
+    if locations:
+        data = spatial.load()
+    elif replay:
         data = events.load()
     elif aligned:
         data = roles.load()
@@ -308,8 +314,10 @@ def build(
                 role_ui.customize(fields)
                 if replay:
                     event_ui.customize(fields)
-            if not replay:
-                label = "Roles" if aligned else "Experts"
+                    if locations:
+                        spatial_ui.customize(fields)
+            if not locations:
+                label = "Events" if replay else "Roles" if aligned else "Experts"
                 fields["STORIES_LINK"] = (
                     f'<a href="index.html">Stories</a><strong aria-current="page">{label}</strong>'
                 )
@@ -341,7 +349,9 @@ def build(
     for key, value in fields.items():
         page = page.replace("{{" + key + "}}", str(value))
     if updates:
-        presets = event_ui.PRESETS if replay else role_ui.PRESETS if aligned else None
+        presets = role_ui.PRESETS if aligned else None
+        if replay:
+            presets = spatial_ui.PRESETS if locations else event_ui.PRESETS
         page = alternate.install(page, words, presets)
     if "{{" in page:
         raise ValueError("Missing template value")
@@ -370,10 +380,13 @@ if __name__ == "__main__":
         "--objects", action="store_true", help="Build the object memory experiment"
     )
     version.add_argument("--experts", action="store_true", help="Build the mixture of experts")
+    version.add_argument("--spatial", action="store_true", help="Build the location graph")
     version.add_argument("--events", action="store_true", help="Build the event history reader")
     version.add_argument("--roles", action="store_true", help="Build the actor and place reader")
     args = parser.parse_args()
-    if args.roles:
+    if args.events:
+        build(args.out or Path("events.html"), replay=True)
+    elif args.roles:
         build(args.out or Path("roles.html"), aligned=True)
     elif args.experts:
         build(args.out or Path("experts.html"), routed=True)
@@ -390,8 +403,9 @@ if __name__ == "__main__":
     elif args.sample:
         build(args.out or Path("sampling.html"))
     else:
-        build(args.out or Path("index.html"), replay=True)
-        if not (args.events or args.out):
+        build(args.out or Path("index.html"), locations=True)
+        if not (args.spatial or args.out):
+            build(Path("events.html"), replay=True)
             build(Path("roles.html"), aligned=True)
             build(Path("experts.html"), routed=True)
             build(Path("objects.html"), updates=True)

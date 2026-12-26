@@ -95,10 +95,18 @@ def readout(p, output, x, *, refined=None):
         from object_stories import adjust as update
 
         owner, owner_gain = update(scores, p, output, x)
-    if "eventIn" in p:
+    answers = None
+    if "eventIn" in p or "spaceIn" in p:
         import event_stories
 
-        answers, _, _ = event_stories.retrieve(p, x)
+        answers = np.zeros(len(x), dtype=int)
+        if "eventIn" in p:
+            answers, _, _ = event_stories.retrieve(p, x)
+        if "spaceIn" in p:
+            import spatial_stories
+
+            places, _, _ = spatial_stories.retrieve(p, x)
+            answers = np.where(places, places, answers)
         # When replay supplies an answer it replaces competing name boosts.
         if "writeFilter" in p:
             rows = np.flatnonzero(answers)
@@ -107,7 +115,7 @@ def readout(p, output, x, *, refined=None):
     if "roleInput" in p:
         from role_stories import adjust as retrieve
 
-        retrieve(scores, p, x, owner, owner_gain, exclude=answers if "eventIn" in p else None)
+        retrieve(scores, p, x, owner, owner_gain, exclude=answers)
     return softmax(scores, 1)
 
 

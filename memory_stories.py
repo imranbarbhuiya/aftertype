@@ -46,7 +46,7 @@ def distance(rows):
 
 def evaluate(
     text, count=TEST_STORIES, *, associations=False, updates=False, routed=False,
-    ablate=False, aligned=False, events=False
+    ablate=False, aligned=False, events=False, spatial=False
 ):
     data = load()
     baseline = deep_stories.load()
@@ -65,7 +65,12 @@ def evaluate(
         ("Memory 32", data, CONTEXT),
         ("Memory 128", data, HISTORY),
     )
-    if events:
+    if spatial:
+        import event_stories
+        import spatial_stories
+
+        variants = (("Events", event_stories.load(), HISTORY), ("Spatial", spatial_stories.load(), HISTORY))
+    elif events:
         import event_stories
         import role_stories
 
@@ -112,8 +117,9 @@ def evaluate(
         ):
             if name == "Experts":
                 counts += np.bincount(route(p, features), minlength=COUNT)
-            elif name == "Events":
-                answers, modes, _ = event_stories.retrieve(p, batch[:, :-1])
+            elif name in ("Events", "Spatial"):
+                reader = event_stories if name == "Events" else spatial_stories
+                answers, modes, _ = reader.retrieve(p, batch[:, :-1])
                 queries += np.count_nonzero(modes)
                 answered += np.count_nonzero(answers)
             truth = batch[:, -1]
@@ -121,8 +127,8 @@ def evaluate(
             losses.append(-np.log(y[np.arange(len(batch)), truth]))
         if name == "Experts":
             print(f"Expert counts {counts.tolist()}", flush=True)
-        elif name == "Events":
-            print(f"Event queries {queries:,}, answers {answered:,} on {len(valid):,} prefixes")
+        elif name in ("Events", "Spatial"):
+            print(f"{name} queries {queries:,}, answers {answered:,} on {len(valid):,} prefixes")
         hit, loss = np.concatenate(hits), np.concatenate(losses)
         for label, mask in groups.items():
             print(
@@ -135,6 +141,7 @@ def evaluate(
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     version = parser.add_mutually_exclusive_group()
+    version.add_argument("--spatial", action="store_true", help="Follow location links")
     version.add_argument("--events", action="store_true", help="Replay object histories")
     version.add_argument("--roles", action="store_true", help="Enable actor and place retrieval")
     version.add_argument("--experts", action="store_true", help="Run the mixture of experts")
@@ -164,9 +171,14 @@ if __name__ == "__main__":
             routed=args.experts,
             aligned=args.roles,
             events=args.events,
+            spatial=args.spatial,
             ablate=args.ablate,
         )
-    if args.events:
+    if args.spatial:
+        import spatial_stories
+
+        data = spatial_stories.load()
+    elif args.events:
         import event_stories
 
         data = event_stories.load()

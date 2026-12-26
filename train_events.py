@@ -342,32 +342,37 @@ def dataset(words, text):
     return np.concatenate([inputs, np.eye(TAGS)[ends], named[:, None]], 1), labels
 
 
-def objective(p, x, labels):
-    h = np.maximum(0, x @ p["eventIn"] + p["eventBias"])
-    probs = softmax(h @ p["eventOut"] + p["eventBase"], 1)
+def objective(p, x, labels, prefix="event"):
+    h = np.maximum(0, x @ p[prefix + "In"] + p[prefix + "Bias"])
+    probs = softmax(h @ p[prefix + "Out"] + p[prefix + "Base"], 1)
     row = np.arange(len(labels))
     loss = -np.log(probs[row, labels]).mean()
     probs[row, labels] -= 1
     dy = probs / len(labels)
-    dh = (dy @ p["eventOut"].T) * (h > 0)
+    dh = (dy @ p[prefix + "Out"].T) * (h > 0)
     return loss, {
-        "eventIn": x.T @ dh,
-        "eventBias": dh.sum(0),
-        "eventOut": h.T @ dy,
-        "eventBase": dy.sum(0),
+        prefix + "In": x.T @ dh,
+        prefix + "Bias": dh.sum(0),
+        prefix + "Out": h.T @ dy,
+        prefix + "Base": dy.sum(0),
     }
 
 
 def train(words, text, epochs=14):
     x, y = dataset(words, text)
-    rng = np.random.default_rng(SEED)
+    return fit(x, y, SEED, HIDDEN, 11, epochs, "event")
+
+
+def fit(x, y, seed, hidden, classes, epochs, prefix):
+    """Both clause readers share an encoder architecture and optimizer."""
+    rng = np.random.default_rng(seed)
     p = {
-        "eventIn": rng.normal(0, 0.14, (2 * TAGS + 1, HIDDEN)),
-        "eventBias": np.full(HIDDEN, 0.1),
-        "eventOut": rng.normal(0, 0.1, (HIDDEN, 11)),
-        "eventBase": np.zeros(11),
+        prefix + "In": rng.normal(0, 0.14, (x.shape[1], hidden)),
+        prefix + "Bias": np.full(hidden, 0.1),
+        prefix + "Out": rng.normal(0, 0.1, (hidden, classes)),
+        prefix + "Base": np.zeros(classes),
     }
-    p["eventIn"][0] = 0  # Left padding contributes nothing to the sum.
+    p[prefix + "In"][0] = 0  # Left padding contributes nothing to the sum.
     update = adam(p)
     step = 0
     for epoch in range(epochs):
@@ -375,7 +380,7 @@ def train(words, text, epochs=14):
         total = 0
         for k in range(0, len(x), 512):
             idx = order[k : k + 512]
-            loss, grad = objective(p, x[idx], y[idx])
+            loss, grad = objective(p, x[idx], y[idx], prefix)
             step += 1
             update(grad, 0.012 * (1 - 0.92 * epoch / epochs), step)
             total += loss * len(idx)
