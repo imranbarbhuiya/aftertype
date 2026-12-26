@@ -57,7 +57,16 @@ The homepage is **9.62 MB** uncompressed, down from **18.51 MB** with the same c
 - **Attention.** After a prediction, seven tokens stay in the window. CSS passes their keys and values to the next step and looks up only the incoming token. It recomputes attention using the new query and the position biases for the shifted window.
 - **Score bounds.** The first prediction computes every probability. Later steps score the first 128 eligible IDs, then [bound the remaining scores](story/sampling.py). ReLU outputs are nonnegative, so their sum times the largest positive output weight bounds a candidate’s hidden contribution. If even that upper bound plus the direct score falls below the sampling cutoff, CSS skips the 48-term dot product. Whole groups of 32 ineligible IDs can skip the sampling math too.
 
-In a local Chrome 159 run with page scripts and networking disabled, all **302 decisions in 62 states** matched the [Python reference](stories.py). The run covered all 16 attention-head combinations, four-sentence generation, forced ranks, all temperatures, repeat control and four shuffles. Maximum absolute error was below 0.000004 across 63,612 first-step probabilities and 9,664 attention weights. A separate Chrome check matched all 40,960 learned table rows and both fallbacks against the checkpoint.
+The table compares the [previous homepage](https://github.com/imranbarbhuiya/aftertype/blob/2ad6a269b7ede1123b231b81364753e787480e43/index.html) with this version on a shared Apple M3 Mac. Each cell shows the median and full range of three runs in Chrome 159, in milliseconds. Both files ran locally in fresh browser contexts with JavaScript and networking disabled. Each run started with the default opening and seed 12. Timings end when the expected tokens are present in layout and exclude download time.
+
+| Action | Previous (ms) | Optimized (ms) |
+| --- | ---: | ---: |
+| Open to first token | 688 (672–750) | 351 (342–439) |
+| Open to two sentences, 15 tokens | 2,154 (2,058–2,223) | 907 (860–1,056) |
+| Extend to four sentences, 33 tokens total | 2,812 (2,722–3,099) | 1,271 (1,233–1,302) |
+| Switch back to Next token | 25 (11–132) | 7 (6–44) |
+
+In a separate local Chrome 159 run with page scripts and networking disabled, all **302 decisions in 62 states** matched the [Python reference](stories.py). The run covered all 16 attention-head combinations, four-sentence generation, forced ranks, all temperatures, repeat control and four shuffles. Maximum absolute error was below 0.000004 across 63,612 first-step probabilities and 9,664 attention weights. A separate Chrome check matched all 40,960 learned table rows and both fallbacks against the checkpoint.
 
 The demo can still use substantial browser memory. Try **Next token** for a cheaper preview.
 
