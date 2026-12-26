@@ -102,16 +102,15 @@ class Graph:
     def winner(self, logits, name):
         # Resolve ties in token order, before the display softmax can round
         # two close probabilities to the same value.
+        # Compare computed numbers directly. In WebKit a style query
+        # comparing two variables can miss even the maximum itself.
         peak = self.value(maximum(logits))
-        arms = "".join(
-            f"style(--{p}:var(--{peak})):{i};" for i, p in enumerate(logits[:-1])
+        candidates = ",".join(
+            f"{i} + {len(logits)}*sign({prop(peak)} - {prop(p)})"
+            for i, p in enumerate(logits)
         )
         return self.sheet.put(
-            self.forward,
-            f"if({arms}else:{len(logits) - 1})",
-            name,
-            kind="integer",
-            shared=True,
+            self.forward, f"min({candidates})", name, kind="integer", shared=True
         )
 
     def attention(self, scores):
@@ -192,9 +191,14 @@ def adam(sheet):
     updates, commit = [], []
     for i in range(PARAMETERS):
         w, m, v, g = [f"var(--{key}{i})" for key in "wmvg"]
-        sheet.put(updates, f"calc(.9*{m} + .1*{g})", f"nm{i}", shared=True)
-        sheet.put(updates, f"calc(.999*{v} + .001*{g}*{g})", f"nv{i}", shared=True)
-        step = f"var(--rate)*var(--nm{i}) / var(--b1) / (sqrt(var(--nv{i}) / var(--b2)) + 1e-8)"
+        # Keep small second moments away from zero when WebKit serializes
+        # computed values. Scale the first moment and epsilon by 10^6 and
+        # the second by 10^12. The factors cancel in the update.
+        sheet.put(updates, f"calc(.9*{m} + 100000*{g})", f"nm{i}", shared=True)
+        sheet.put(
+            updates, f"calc(.999*{v} + 1000000000*{g}*{g})", f"nv{i}", shared=True
+        )
+        step = f"var(--rate)*var(--nm{i}) / var(--b1) / (sqrt(var(--nv{i}) / var(--b2)) + .01)"
         sheet.put(updates, f"calc({w} - {step})", f"nw{i}", shared=True)
         for key in "wmv":
             sheet.put(commit, f"var(--n{key}{i})", f"{key}{i}", shared=True)
@@ -326,7 +330,7 @@ def validation(graph, scores, values, output):
         )
         hit = graph.sheet.put(
             out,
-            f"if(style(--{guess}:{prop(expected)}):1;else:0)",
+            f"calc(1 - sign(abs({prop(guess)} - {prop(expected)})))",
             f"hit{j}",
             kind="integer",
             shared=True,

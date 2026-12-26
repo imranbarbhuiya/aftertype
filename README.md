@@ -32,9 +32,11 @@ Seed 11 was chosen to give a clear demonstration. It got 7/48 right before train
 
 For a custom lesson, pair Mia with Ava, Ben with Sam, Tom with Max and Lily with Zoe. Fill in the first person’s friend for `dax` and the second person’s friend for `wug`. None of the 32 answers appears in its input. With seed 11, Chrome picked **Ava** for `Mia Lily dax` and got all 48 test answers right. This mapping was selected after trying several. Flipping the preset with every answer overridden left every weight unchanged.
 
-In Chrome 159 with networking and page scripts disabled, the [browser checks](verify_learning.cjs) agreed with [NumPy](learn/reference.py) on all 2,400 test predictions across five step settings, five seeds and both presets. In twelve detailed comparisons, maximum absolute error was below 0.000053 for 99,264 weight values and 0.000018 for 94,752 gradient values. Floating-point rounding can affect very close predictions in other configurations.
+In Chrome 159 with networking and page scripts disabled, the [browser checks](verify_learning.cjs) agreed with [NumPy](learn/reference.py) on all 2,400 test predictions across five step settings, five seeds and both presets. In twelve detailed comparisons, maximum absolute error was below 0.000067 for 99,264 weight values and 0.000018 for 94,752 gradient values. Floating-point rounding can affect very close predictions in other configurations.
 
-On a shared Apple M3 Mac, a jump from 0 to 32 steps took a median of 0.54 seconds across the ten conditions (0.50–0.62 seconds). This measures the automated click through reading the computed test results in an already open tab. It excludes loading the page.
+On a shared Apple M3 Mac, a jump from 0 to 32 steps took a median of 0.70 seconds across the ten conditions (0.59–1.18 seconds). This measures the automated click through reading the computed test results in an already open tab. It excludes loading the page.
+
+In iOS 27.3 Simulator Safari, the default example went from Zoe to Mia after 32 updates, then Lily after reversing the answers. The untrained score was 7/48 and both final scores were 48/48. The detailed numerical checks above cover Chrome. Two changes helped Safari. A small second moment rounded to zero when read through a CSS variable, so the optimizer stores the first moment and epsilon at a million times their values and the second moment at a trillion times its value. Those factors cancel in Adam. The winner also uses numeric differences because a style query comparing a fraction to its own maximum could miss a match.
 
 ## Where did the key go?
 

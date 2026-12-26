@@ -179,7 +179,7 @@ main{--test:if(style(--on:1):exp(0);else:0);--on:1}
 <main>
 <header>
 <a class="brand" href="index.html"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Aftertype</a>
-<nav aria-label="Aftertype"><a href="index.html">Stories</a><strong aria-current="page">Train</strong><a href="attempts.html">Attempts</a><a href="https://github.com/imranbarbhuiya/aftertype" aria-label="Source code on GitHub">Source ↗</a></nav>
+<nav aria-label="Aftertype"><a href="index.html">Stories</a><strong aria-current="page">Train</strong><a href="attempts.html">Attempts</a><a href="https://github.com/imranbarbhuiya/aftertype" aria-label="Source code on GitHub">Source ↗︎</a></nav>
 </header>
 <p class="compat">This experiment needs CSS math, style queries and inline conditionals. Open it in a recent version of Chrome.</p>
 <form autocomplete="off">
@@ -249,7 +249,7 @@ main{--test:if(style(--on:1):exp(0);else:0);--on:1}
 <p>There are eight names and two made-up words. In the first preset, dax means pick the first name and wug means pick the second. Choose “Flip answers” to swap those targets. The model sees three tokens and learns to predict a fourth from all ten possibilities.</p>
 <p>Each step uses all 32 examples. CSS calculates attention, probabilities and cross-entropy loss, works backwards to get gradients, then updates all 376 weights with Adam. Lower loss means the model assigns more probability to the examples’ answers.</p>
 <p>Each seed starts from a different set of random numbers. Seed 11 was chosen for a clear result. Other seeds can miss some answers. The test covers 48 prompts whose name pairs never appear in training in either order. Custom answers have no predefined test score.</p>
-<p>Changing the seed, steps or answers rebuilds the run. Changing the prediction inputs only tests the result. The page saves no model. <a href="https://github.com/imranbarbhuiya/aftertype">Explore the source ↗</a></p>
+<p>Changing the seed, steps or answers rebuilds the run. Changing the prediction inputs only tests the result. The page saves no model. <a href="https://github.com/imranbarbhuiya/aftertype">Explore the source ↗︎</a></p>
 </details>
 </div>
 </div>
