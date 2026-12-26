@@ -34,7 +34,7 @@ In a [paired Python comparison](compare_sampling.py), 55 of 160 runs contained a
 1. The [78,192-byte Story Meter font](story/wordfont.py) turns each recognized word into a blank ligature. If a word breaks into multiple fragments, the font collapses them to a single unknown token. For example, `catcat` counts as one unknown word.
 2. Four OpenType stylistic sets (`ss01` through `ss04`) each measure a different pair, starting at the end. Each pair contributes a width encoding `older_id × 1026 + newer_id`. A zero means padding. The digit zero supplies a matching `1ch` ruler so the width and ruler scale together under zoom.
 3. On blur, [CSS](build_stories.py) switches sets in order. Each transition starts the next pass. CSS splits the measurement into two IDs immediately because a seven-digit intermediate value can lose precision when reused in Chrome. Long transition delays hold the other six slots steady. Refocusing cancels pending passes and clears the slots.
-4. Once all eight IDs are ready the field returns to its normal font and the model runs. Two tables of 20,480 frequent contexts plus one fallback each supply **1,966,176** of the parameters. Their learned 48-value vectors feed the hidden layer. CSS scores all 1,026 IDs, excludes padding and unknown from selection and can emit 1,023 words or a period. Each nested prediction shifts the window and recomputes attention.
+4. Once all eight IDs are ready the field returns to its normal font and the model runs. Two tables of 20,480 frequent contexts plus one fallback each supply **1,966,176** of the parameters. Their learned 48-value vectors feed the hidden layer. CSS scores all 1,026 IDs for the first prediction, excludes padding and unknown from selection and can emit 1,023 words or a period. Each nested prediction shifts the window and recomputes attention.
 
 ### Story model results
 
@@ -49,7 +49,30 @@ Evaluation uses 5,000 distinct held-out pairs after excluding training pairs. In
 
 Perplexity was 9.750. This measures next-token prediction on filtered text. Coherence over two generated sentences is a separate challenge. The sentence model below uses a different vocabulary and evaluation set.
 
-The sampled homepage is 18.51 MB uncompressed. In Chrome 159 with page scripts disabled and networking off, 260 decisions across 36 states matched the Python reference, including four-sentence generation, shuffled seeds, temperature changes, forced ranks and repeat control. Maximum absolute error was below 0.000004 across 36,936 first-step probabilities and 8,320 attention weights. The number of steps can vary when you shuffle. This page can use substantial browser memory. Try **Next token** for a cheaper preview.
+### Faster generation in CSS
+
+The homepage is **9.62 MB** uncompressed, down from **18.51 MB** with the same checkpoint. The compiler changed how Chrome finds weights and how much work it does for each prediction.
+
+- **Context lookup.** The [compiler](story/lookup.py) groups the 40,960 learned rows into 1,151 buckets per table. CSS uses the remainder of a context ID to select a bucket and checks the quotient with a custom `@function`. A missing key gets the learned fallback. This reduces the table lookup to 2,302 container rules. Each 48-bit integer carries six signed weights. CSS keeps the literal unregistered until it extracts the bytes.
+- **Attention.** After a prediction, seven tokens stay in the window. CSS passes their keys and values to the next step and looks up only the incoming token. It recomputes attention using the new query and the position biases for the shifted window.
+- **Score bounds.** The first prediction computes every probability. Later steps score the first 128 eligible IDs, then [bound the remaining scores](story/sampling.py). ReLU outputs are nonnegative, so their sum times the largest positive output weight bounds a candidate’s hidden contribution. If even that upper bound plus the direct score falls below the sampling cutoff, CSS skips the 48-term dot product. Whole groups of 32 ineligible IDs can skip the sampling math too.
+
+The table compares the [previous homepage](https://github.com/imranbarbhuiya/aftertype/blob/2ad6a269b7ede1123b231b81364753e787480e43/index.html) with this version on a shared Apple M3 Mac. Each cell shows the median and full range of three runs in Chrome 159, in milliseconds. Both files ran locally in fresh browser contexts with JavaScript and networking disabled. Each run started with the default opening and seed 12. Timings end when the expected tokens are present in layout and exclude download time.
+
+| Action | Previous (ms) | Optimized (ms) |
+| --- | ---: | ---: |
+| Open to first token | 688 (672–750) | 351 (342–439) |
+| Open to two sentences, 15 tokens | 2,154 (2,058–2,223) | 907 (860–1,056) |
+| Extend to four sentences, 33 tokens total | 2,812 (2,722–3,099) | 1,271 (1,233–1,302) |
+| Switch back to Next token | 25 (11–132) | 7 (6–44) |
+
+On the live site, the compressed HTML response in Chrome was **3.05 MB**. Across three fresh visits per build, the median time from navigation to the default two-sentence result fell from **8.85 seconds** (7.12–9.18) to **3.13 seconds** (2.76–3.49). Those times include the network and will vary with connection speed and device load.
+
+In a separate local Chrome 159 run with page scripts and networking disabled, all **302 decisions in 62 states** matched the [Python reference](stories.py). The run covered all 16 attention-head combinations, four-sentence generation, forced ranks, all temperatures, repeat control and four shuffles. Maximum absolute error was below 0.000004 across 63,612 first-step probabilities and 9,664 attention weights. A separate Chrome check matched all 40,960 learned table rows and both fallbacks against the checkpoint.
+
+The demo can still use substantial browser memory. Try **Next token** for a cheaper preview.
+
+**Hosting note.** The homepage allows HTTP compression. On Cloudflare, a configuration rule disables Real User Monitoring for the exact hostname `aftertype.parbez.me` so the edge does not inject an analytics script. If you host a copy with automatic analytics, disable injection for your hostname or keep `no-transform` on the homepage too. The [earlier demos](_headers) still use `no-transform`.
 
 ### Two-sentence version
 

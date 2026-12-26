@@ -13,6 +13,7 @@ from sentence.data import lookup, table_keys
 from stories import MODEL, predict, tokenize
 from story import CONTEXT, LIMIT, PAD, PERIOD, UNKNOWN, VOCAB
 from story.data import ROWS, pairs, windows
+from story.lookup import BUCKETS, PACK, buckets, pack
 from story.sampling import LONG_LIMIT
 
 
@@ -34,6 +35,27 @@ class StoryTests(unittest.TestCase):
             self.assertEqual(len(table), ROWS)
             self.assertTrue(np.all(np.diff(table) > 0))
             self.assertEqual(self.p[f"pair{i}"].shape, (ROWS + 1, 48))
+
+    def test_context_lookup_roundtrip(self):
+        data = checkpoint.read(MODEL)
+        for i, keys in enumerate(data["tables"]):
+            rows = data["weights"][f"pair{i}"]["values"]
+            bank = buckets(keys, rows)
+            entries = {
+                tag * BUCKETS + slot: row for slot, group in enumerate(bank) for tag, row in group
+            }
+            self.assertEqual(sorted(entries), keys)
+            self.assertLess(max(keys) // BUCKETS, 1_000_000)
+            # Decode all stored rows, including the default used on a miss.
+            packed = [pack(rows[0])] + [entries[k] for k in keys]
+            numbers = np.asarray(packed, dtype=np.int64)
+            restored = (numbers[:, :, None] >> (8 * np.arange(PACK))) % 256 - 127
+            np.testing.assert_array_equal(restored.reshape(len(rows), -1), rows)
+
+    def test_packed_head(self):
+        self.assertEqual(pack([-127, -126, 0, 126, 127], 5), (0xFEFD7F0100,))
+        with self.assertRaises(ValueError):
+            pack([0] * 7, 7)
 
     def test_adjacency(self):
         a, b, c = "It was very sunny.", "She found a cat.", "It was very happy."

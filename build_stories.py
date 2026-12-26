@@ -2,7 +2,7 @@
 # requires-python = ">=3.12"
 # dependencies = ["fonttools==4.61.1"]
 # ///
-"""Compile eight-token input, attention and two-sentence decoding into one HTML page."""
+"""Compile eight-token input, attention and autoregressive decoding into one HTML page."""
 
 import argparse
 from base64 import b64encode
@@ -20,19 +20,20 @@ from story import (
     PROMPT,
     UNKNOWN,
     VOCAB,
+    lookup,
     sampling,
     wordfont,
 )
 
 
-def reader():
+def reader(pass_delay=32):
     """Sequence four independent measurements, then restore the visible editor."""
     # Cascaded zero-duration transitions advance only after the previous pass
     # has run. A single keyframe animation could skip a pass on a busy frame.
     for i in range(1, 5):
         yield (
             f"@container style(--pass{i - 1}:1){{.pass{i}{{--pass{i}:1;"
-            f"transition:--pass{i} 0s 32ms}}}}"
+            f"transition:--pass{i} 0s {pass_delay}ms}}}}"
         )
     yield ".rail{--phase:calc(" + " + ".join(f"var(--pass{i})" for i in range(5)) + ")}"
     slots = [f"--slot{i}" for i in range(CONTEXT)]
@@ -78,7 +79,17 @@ def css(data, classic):
         previous="integer",
     )
 
+    local = set()
+
     def declare(name, expr, kind="number"):
+        # Keep private arithmetic on the step that uses it. Only expose
+        # context, attention, UI values and outputs needed by descendants.
+        if (
+            not classic
+            and not name.startswith(("top", "prob", "a"))
+            and name not in {"winner", "state", "draw", "remember"}
+        ):
+            local.add(name)
         typed[name] = kind
         return f"  --{name}: {expr};"
 
@@ -93,20 +104,32 @@ def css(data, classic):
     ]
     for h in range(4):
         rules.append(f"main:has(#head{h}:checked){{--on{h}:1}}")
-    rules.extend(suffix_rules(data["tables"], data["weights"], VOCAB))
+    if classic:
+        rules.extend(suffix_rules(data["tables"], data["weights"], VOCAB))
+    else:
+        typed["token"] = "integer"
+        rules.extend(lookup.suffix_rules(data["tables"], data["weights"], typed))
     network(
         data["weights"],
         rules,
         declare,
         choices=3,
         exclude=(PAD, UNKNOWN),
-        adjust=None if classic else sampling.adjust,
+        lookup=None if classic else lookup,
+        sampler=None if classic else sampling,
     )
     if not classic:
         sampling.sampler(rules, declare)
-    for i in range(2 if classic else 1, 4):
-        rules.append(f"main:has(#rank{i}:checked) .first{{--winner:var(--top{i})}}")
-    return stylesheet(typed, rules)
+        for i in range(1, 4):
+            rules.append(f"@container style(--locked:{i}){{.step.first{{--winner:var(--top{i})}}}}")
+    else:
+        for i in range(2, 4):
+            rules.append(f"main:has(#rank{i}:checked) .first{{--winner:var(--top{i})}}")
+    model = stylesheet(typed, rules, local=local)
+    if classic:
+        return model
+    # Whitespace around + and - is significant in CSS math.
+    return model.replace(" * ", "*").replace(" / ", "/").replace(", ", ",").replace(": ", ":")
 
 
 def build(dest, *, classic=False):
@@ -147,6 +170,8 @@ def build(dest, *, classic=False):
     fields = {
         "SAMPLING_CSS": "" if classic else Path("story/sampling.css").read_text(),
         "DEFAULT_SEED": sampling.DEFAULT_SEED,
+        "PROJECTIONS": "" if classic else lookup.prompt_layers(),
+        "END_PROJECTIONS": "" if classic else "</div>" * (CONTEXT - 1),
         "GATE": "" if classic else '<div class="gate"><div class="entropy">',
         "END_GATE": "" if classic else "</div></div>",
         "OPENING": "Tim saw a big" if classic else "Once upon a time there was a little",
@@ -182,7 +207,7 @@ def build(dest, *, classic=False):
         if classic
         else '<strong aria-current="page">Stories</strong>',
         "MODEL": css(data, classic),
-        "READER": "\n".join(reader()),
+        "READER": "\n".join(reader(32 if classic else 1)),
         "LABELS": " ".join(f'"{w}"' for w in labels),
         "NEXT": " ".join(f'" {w}"' for w in labels[2:]),
         "CAPS": " ".join(f'" {w.title()}"' for w in labels[2:]),

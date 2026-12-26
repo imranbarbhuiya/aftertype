@@ -170,7 +170,7 @@ footer span:last-child::before{content:"";display:inline-block;width:7px;height:
         <div class="measure"><div class="capture"><div class="decode">
           <p class="help" id="help"></p>
           <div class="wait" role="status"></div>
-          {{GATE}}<div class="engine"><div class="step first">
+          {{GATE}}<div class="engine">{{PROJECTIONS}}<div class="step first">
             <div class="sheet">
               <div class="tools">
                 <div class="legend"><span>Model input</span><span>Prediction</span></div>
@@ -196,7 +196,7 @@ footer span:last-child::before{content:"";display:inline-block;width:7px;height:
                 </div>
               </section>
             </div>
-          </div></div>{{END_GATE}}
+          </div>{{END_PROJECTIONS}}</div>{{END_GATE}}
         </div></div></div>
       </div>
     </div></div></div></div>

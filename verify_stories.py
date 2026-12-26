@@ -12,7 +12,7 @@ import numpy as np
 
 import checkpoint
 from stories import MODEL, predict, tokenize
-from story import CONTEXT, LIMIT, PAD
+from story import CONTEXT, LIMIT, PAD, lookup
 from story.sampling import LONG_LIMIT, PENALTY
 from verify_sentences import checks
 
@@ -69,6 +69,8 @@ def generate(path, sample=False):
         steps += len(trace)
         ids = ([PAD] * CONTEXT + tokenize(words, prompt))[-CONTEXT:]
         content = checks(trace, rank, ids)
+        if sample:
+            content = lookup.prompt_layers() + content + "</div>" * (CONTEXT - 1)
         row = re.sub(r'value="[^"]+"', f'value="{prompt}"', start)
         settings = (
             f"--state:{seed};--temperature:{temp};--penalty:{PENALTY if reduce else 0}"
