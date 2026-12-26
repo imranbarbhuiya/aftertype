@@ -66,9 +66,13 @@ The table compares the [previous homepage](https://github.com/imranbarbhuiya/aft
 | Extend to four sentences, 33 tokens total | 2,812 (2,722–3,099) | 1,271 (1,233–1,302) |
 | Switch back to Next token | 25 (11–132) | 7 (6–44) |
 
+On the live site, the compressed HTML response in Chrome was **3.05 MB**. Across three fresh visits per build, the median time from navigation to the default two-sentence result fell from **8.85 seconds** (7.12–9.18) to **3.13 seconds** (2.76–3.49). Those times include the network and will vary with connection speed and device load.
+
 In a separate local Chrome 159 run with page scripts and networking disabled, all **302 decisions in 62 states** matched the [Python reference](stories.py). The run covered all 16 attention-head combinations, four-sentence generation, forced ranks, all temperatures, repeat control and four shuffles. Maximum absolute error was below 0.000004 across 63,612 first-step probabilities and 9,664 attention weights. A separate Chrome check matched all 40,960 learned table rows and both fallbacks against the checkpoint.
 
 The demo can still use substantial browser memory. Try **Next token** for a cheaper preview.
+
+**Hosting note.** The homepage allows HTTP compression. On Cloudflare, a configuration rule disables Real User Monitoring for the exact hostname `aftertype.parbez.me` so the edge does not inject an analytics script. If you host a copy with automatic analytics, disable injection for your hostname or keep `no-transform` on the homepage too. The [earlier demos](_headers) still use `no-transform`.
 
 ### Two-sentence version
 
