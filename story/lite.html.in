@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Aftertype Lite · Next word in CSS</title>
+<style>
+:root{--ink:#162745;--blue:#244bea;--muted:#4c6386;--line:#cfddf3;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:#edf2f9;color:var(--ink);font:16px/1.45 "Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+main{width:min(920px,100% - 56px);margin:auto;padding:clamp(24px,4vh,46px) 0}
+a{color:var(--blue);text-decoration:none}
+a:hover{text-decoration:underline}
+a:focus-visible,input:focus-visible+label{outline:3px solid var(--blue);outline-offset:3px}
+header,.brand,nav,.mark,nav a{display:flex;align-items:center}
+header{justify-content:space-between;gap:8px;flex-wrap:wrap}
+.brand{gap:12px;color:inherit;font-weight:700;font-size:31px;letter-spacing:-1.4px}
+.mark{gap:3px;transform:skew(-12deg);margin-left:3px}
+.mark i{width:9px;height:16px;background:var(--blue);border-radius:2px}
+.mark i:nth-child(2){height:26px}.mark i:nth-child(3){height:34px}
+nav{background:#dce6f7;border-radius:10px;padding:4px;font-size:14px;font-weight:500}
+nav>*{padding:7px 16px;border-radius:7px;color:var(--muted);gap:4px}
+nav strong{color:var(--blue);background:white;box-shadow:0 1px 4px #25365c24;font-weight:600}
+h1,h2,p{margin:0}
+h1{margin-top:clamp(32px,6vh,64px);font-size:clamp(30px,4.5vw,42px);line-height:1.12;letter-spacing:-.04em}
+.hint{color:var(--muted);margin:8px 0 20px}
+fieldset{position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;min-width:0;padding:0;border:0;margin:0}
+input{position:absolute;width:1px;height:1px;opacity:0}
+label{display:grid;place-items:center;min-height:44px;border:1px solid #c5d4ec;background:#f8fbff;border-radius:11px;font-size:15px;font-weight:500;cursor:pointer}
+label:hover{border-color:var(--blue)}
+input:checked+label{color:white;background:var(--blue);border-color:var(--blue);font-weight:600}
+.sheet{grid-column:1/-1;margin-top:10px;background:white;box-shadow:0 5px 0 var(--line);border:1px solid #bccdec;border-radius:22px;padding:clamp(20px,3.8vw,36px)}
+.prompt{display:none;font:clamp(26px,3.3vw,32px)/1.28 Georgia,"Times New Roman",serif;letter-spacing:-.021em}
+.prompt span{white-space:nowrap}
+.prompt span::after{content:"";display:inline-block;width:1.65em;height:.12em;margin-left:.2em;background:var(--blue);border-radius:.1em}
+mark{background:#e5edff;color:inherit;border-radius:.16em;box-shadow:0 0 0 .06em #e5edff}
+.results{margin-top:26px;border-top:1px solid var(--line);padding-top:20px;text-align:center}
+.ranks,.scores{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.ranks{color:var(--muted);font-size:14px}
+.ranks strong{color:var(--blue)}
+.scores{font:clamp(25px,3.6vw,36px)/1.25 Georgia,"Times New Roman",serif;letter-spacing:-.025em;color:var(--blue);margin-top:4px;grid-template-rows:1.25em;grid-auto-rows:0;overflow:hidden;reading-flow:grid-rows}
+.token{overflow:hidden;container-type:size}
+@container (height:0px){.token span{display:none}}
+aside{margin:30px 4px 0;max-width:76ch}
+h2{font-size:20px;letter-spacing:-.5px}
+aside p{font-size:15px;color:var(--muted);margin:6px 0 12px}
+aside a{font-weight:500}
+@media(max-width:660px){
+  main{width:calc(100% - 32px);padding:20px 0 28px}
+  .brand{font-size:23px;gap:8px}
+  .mark{gap:2px}.mark i{width:7px;height:13px}.mark i:nth-child(2){height:20px}.mark i:nth-child(3){height:26px}
+  nav{font-size:13px;padding:3px}nav>*{padding:8px 10px}
+  h1{margin-top:26px}.hint{font-size:14px;margin:6px 0 16px}
+  fieldset{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  label{font-size:14px}
+  .sheet{margin-top:8px;border-radius:16px;padding:20px 16px}
+  .prompt{font-size:clamp(20px,5.4vw,26px)}
+  .results{margin-top:20px;padding-top:14px}
+  .ranks{font-size:12px}.scores{font-size:clamp(19px,5.5vw,25px)}
+  aside{margin-top:24px}aside p,aside a{font-size:14px}h2{font-size:18px}
+}
+@media(max-width:390px){
+  .mark{display:none}.brand{font-size:22px}
+  nav>*{padding-inline:7px}nav a{gap:2px}
+}
+</style>
+<style>
+{{MODEL}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <a class="brand" href="index.html"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Aftertype</a>
+  <nav aria-label="Aftertype">
+    <a href="index.html">Stories</a>
+    <strong aria-current="page">Lite</strong>
+    <a href="https://github.com/imranbarbhuiya/aftertype" aria-label="Source code on GitHub">Source<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 12.5 12 4M4.5 4H12v7.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+  </nav>
+</header>
+<h1>What comes next?</h1>
+<p class="hint">Choose a story. Try switching from <b>Gave</b> to <b>Showed</b> to see who ends up with the kite.</p>
+<fieldset aria-label="Choose a story">
+  {{CONTROLS}}
+  <div class="sheet" aria-live="polite">
+    {{PROMPTS}}
+    <div class="results">
+      <div class="ranks" aria-hidden="true"><strong>Most likely</strong><span>Second</span><span>Third</span></div>
+      <div class="scores" role="group" aria-label="Top three next words">{{SCORES}}</div>
+    </div>
+  </div>
+</fieldset>
+<aside>
+  <h2>How Lite works</h2>
+  <p>Lite runs only the story model’s output layer. Each example stores 64 numbers that represent the story so far, plus adjustments from memory. When you pick a story, CSS uses those values to score 1,023 words and a period, then shows the top three.</p>
+  <a href="index.html">Write your own prompt in the full model →</a>
+</aside>
+</main>
+</body>
+</html>

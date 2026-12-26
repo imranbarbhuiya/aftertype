@@ -70,8 +70,9 @@ def summarize(p, h, x):
     return norm(h)
 
 
-def readout(p, output, x):
-    scores = output @ p["read"] + p["bias"]
+def readout(p, output, x, *, refined=None):
+    # Preserve the original features for recall, associations and ownership.
+    scores = (output if refined is None else refined) @ p["read"] + p["bias"]
     if "gate" in p:
         gate = 1 + np.tanh(output @ p["gate"])
         for size, key in ((CONTEXT, "recall"), (4, "recent")):
@@ -97,6 +98,10 @@ def readout(p, output, x):
 
 
 def forward(p, x, heads=None):
+    if "q2" in p:
+        from expert_stories import analyze
+
+        return analyze(p, x, heads)[:3]
     recent = x[:, -CONTEXT:]
     low, local = block(p, p["embed"][recent], recent, 0)
     high, upper = block(p, low, recent, 1, heads, last_only=True)
@@ -182,7 +187,14 @@ def batches(p, rows, valid, stride=48, *, window=None, features=False):
         batch = rows[selected]
         x = batch[:, -window - 1 : -1]
         output = summarize(p, high[seq, pos + CONTEXT - 1], x)
-        result = (batch, readout(p, output, x))
+        refined = None
+        if "q2" in p:
+            from expert_stories import refine
+
+            indices = pos[:, None] + np.arange(CONTEXT - WINDOWS[1], CONTEXT)
+            keys = low[seq[:, None], indices]
+            refined, _, _ = refine(p, output, keys, x)
+        result = (batch, readout(p, output, x, refined=refined))
         yield (*result, output) if features else result
 
 

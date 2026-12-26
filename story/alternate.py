@@ -1,0 +1,102 @@
+"""Use one independently measured word per field when shaping splits at spaces."""
+
+import re
+from html import escape
+from pathlib import Path
+
+from story import PERIOD, VOCAB, memory, object_ui
+
+START = ("Once", "upon", "a", "time", "there", "was")
+TOUCH = "(-webkit-touch-callout:none) or (-webkit-nbsp-mode:space)"
+
+
+def presets(words):
+    """Only supply input IDs. The same network computes every continuation."""
+    ids = {word: i for i, word in enumerate(words)}
+    ids["."] = PERIOD
+    tokens = re.findall(r"[a-z]+|\.", object_ui.OPENING.lower())
+    start = memory.HISTORY - len(tokens)
+    values = "".join(f"--slot{i}:{ids[w]};" for i, w in enumerate(tokens, start))
+    edit = start + tokens.index("gave", tokens.index("gave") + 1)
+    return (
+        ".story-app:not(:has(#custom:checked)) .capture{" + values + "}"
+        f".story-app:has(#showed:checked) .capture{{--slot{edit}:{ids['showed']}}}"
+    )
+
+
+def fields():
+    """A max-content input sizes its adjacent query container.
+
+    Each nested field sees the previous word's width. Carry the last six
+    nonempty words through the containers, leaving padding on the left.
+    """
+    controls, rules, props = [], [], []
+    prior = ["0"] * len(START)
+    for i, word in enumerate(START):
+        controls.append(
+            f'<div class="entry e{i}"><input type="text" aria-label="Word {i + 1}" placeholder="Word {i + 1}" '
+            f'value="{escape(word)}" pattern="[A-Za-z]+|[.]" maxlength="32" spellcheck="false" '
+            'autocomplete="off" autocorrect="off" autocapitalize="off"><div class="ruler">'
+        )
+        # Measure on a child of each ruler. Register to resolve the width
+        # before crossing into the next size container.
+        props.append(f'@property --entry{i}{{syntax:"<integer>";inherits:true;initial-value:0}}')
+        target = f".e{i}>.ruler>*"
+        rules.append(
+            f".story-app:has(#run:checked) .e{i}:has(>input:not(:placeholder-shown))>.ruler>*"
+            f"{{--entry{i}:round(nearest,100cqi / var(--unit) * {VOCAB},1)}}"
+        )
+        names = [f"--row{i}-{j}" for j in range(len(START))]
+        for empty, row in [(False, [*prior[1:], f"var(--entry{i})"]), (True, prior)]:
+            selector = f".e{i}:has(>input:placeholder-shown)>.ruler>*" if empty else target
+            rules.append(
+                selector + "{" + "".join(f"{k}:{v};" for k, v in zip(names, row, strict=True)) + "}"
+            )
+        prior = [f"var({name})" for name in names]
+    start = memory.HISTORY - len(START)
+    rules.append(
+        ".story-app:has(#custom:checked) .capture{"
+        + "".join(f"--slot{i}:{v};" for i, v in enumerate(prior, start))
+        + "}"
+    )
+    return "".join(controls), "</div>" * (2 * len(START)), props, rules
+
+
+def install(page, words):
+    inputs, close, props, rules = fields()
+    css = Path("story/alternate.css").read_text()
+    reset = "".join(f"--slot{i}:initial;" for i in range(memory.HISTORY))
+    css = css.replace("/* fields */", "\n".join(props)).replace("/* webkit */", TOUCH)
+    css = css.replace("/* slots */", reset).replace("/* prompts */", presets(words))
+    css = css.replace("/* widths */", "\n".join(rules))
+    # Keep the same checked radio on load. Its label and limit match the
+    # platform default. The other lengths remain available on both paths.
+    one = '<span><b>1</b> token</span>'
+    two = '<span><b>2</b> sentences</span>'
+    default = '<input type="radio" id="story" name="mode" checked>'
+    if default + two not in page:
+        raise ValueError("Missing default story length")
+    page = page.replace(
+        default + two,
+        default + two + one + '</label><label class="two"><input type="radio" id="two" name="mode">' + two,
+    )
+    before = Path("story/alternate.html.in").read_text() + inputs
+    after = close + "</div></div>\n"
+    return (
+        page.replace("</head>", f"<style>\n{css}</style>\n</head>")
+        .replace(
+            "<p>Type up to",
+            '<p class="single-help">The preset buttons supply the opening words directly. '
+            'Custom uses the same blank font to measure one word per box. '
+            'A question mark stands for an unfamiliar word. '
+            'Desktop Chrome also accepts a single typed prompt of up to 128 tokens.</p>\n'
+            '    <p class="line-help">Type up to',
+        )
+        .replace('<div class="workbench">', before + '<div class="workbench">')
+        .replace('<div class="about">', after + '<div class="about">')
+        .replace(
+            '<div class="wait" role="status"></div>',
+            '<div class="wait" role="status"><span>Still waiting? '
+            '<a href="lite.html">Try the lightweight demo</a></span></div>',
+        )
+    )

@@ -9,6 +9,7 @@ from story import (
     VOCAB,
     association,
     association_css,
+    expert_css,
     memory_css,
     object_css,
     sampling,
@@ -93,6 +94,10 @@ def cache(rules, typed):
 def network(weights, words, rules, declare, typed, local):
     """Use the same code for prompt priming and the autoregressive loop."""
     cache(rules, typed)
+    experts = "q2" in weights
+    if experts:
+        rules.extend(expert_css.functions())
+        rules.append("main:has(#experts:checked){--routed:1}")
     rules.extend(inputs(weights, words))
     memory = "topic" in weights
     linked = "linkTap" in weights
@@ -143,21 +148,14 @@ def network(weights, words, rules, declare, typed, local):
         for j in range(WIDTH):
             var(f"{dest}{j}", f"calc(var(--{src}{j}) * var(--{dest}Scale))")
 
-    for layer, span in enumerate(WINDOWS):
-        # Older prompt tokens only need their second-block keys and values here.
-        if layer:
-            normalize("out0_", "context")
-            for k in ("k", "v"):
-                linear(k + "1", "context", WIDTH, k + "1_0_", shared=True)
-            rules.append("}}\n.step{")
-            linear("q1", "context", WIDTH, "q1_")
+    def attend(layer, bank, span):
         for head in range(HEADS):
             tag = f"{layer}_{head}_"
-            prefix = f"a{head}" if layer else f"lo{head}_"
+            prefix = (f"lo{head}_", f"a{head}", f"cross{head}_")[layer]
             score = f"score{tag}"
             for age in range(span):
                 terms = " + ".join(
-                    f"var(--q{layer}_{j}) * var(--k{layer}_{age}_{j})"
+                    f"var(--q{layer}_{j}) * var(--k{bank}_{age}_{j})"
                     for j in range(head * DEPTH, (head + 1) * DEPTH)
                 )
                 bias = weights[f"pos{layer}"]["values"][head][age]
@@ -175,11 +173,21 @@ def network(weights, words, rules, declare, typed, local):
                 )
             for j in range(head * DEPTH, (head + 1) * DEPTH):
                 mix = " + ".join(
-                    f"var(--{prefix}{CONTEXT - 1 - i}) * var(--v{layer}_{i}_{j})"
+                    f"var(--{prefix}{CONTEXT - 1 - i}) * var(--v{bank}_{i}_{j})"
                     for i in range(span)
                 )
-                gate = f"var(--on{head},0) * " if layer else ""
+                gate = f"var(--on{head},0) * " if layer == 1 else ""
                 var(f"mix{layer}_{j}", f"calc({gate}({mix}))")
+
+    for layer, span in enumerate(WINDOWS):
+        # Older prompt tokens only need their second-block keys and values here.
+        if layer:
+            normalize("out0_", "context")
+            for k in ("k", "v"):
+                linear(k + "1", "context", WIDTH, k + "1_0_", shared=True)
+            rules.append("}}\n.step{")
+            linear("q1", "context", WIDTH, "q1_")
+        attend(layer, layer, span)
         base = f"base{layer}_"
         linear(
             f"o{layer}", f"mix{layer}_", HEADS * DEPTH, base, residual="out0_" if layer else "emb"
@@ -199,8 +207,23 @@ def network(weights, words, rules, declare, typed, local):
         association_css.retrieve(weights, var, linear)
     if objects:
         object_css.read(weights, roles, var, linear)
+    output = "final"
+    if experts:
+        rules.append("} @container style(--routed:1){.step{")
+        linear("q2", "final", WIDTH, "q2_")
+        attend(2, 1, WINDOWS[1])
+        linear("o2", "mix2_", HEADS * DEPTH, "residual", residual="final")
+        normalize("residual", "feature")
+        expert_css.select(weights, var)
+        rules.append("}} .step{")
+        for j in range(WIDTH):
+            var(
+                f"result{j}",
+                f"if(style(--routed:1):var(--refined{j});else:var(--final{j}))",
+            )
+        output = "result"
     for i, col in enumerate(zip(*weights["read"]["values"])):
-        expr = weighted([f"final{j}" for j in range(WIDTH)], col)
+        expr = weighted([f"{output}{j}" for j in range(WIDTH)], col)
         scale = weights["read"]["scale"][i]
         bias = weights["bias"]["values"][i]
         change = sampling.adjust(i, CONTEXT - 1)

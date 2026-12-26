@@ -1,0 +1,84 @@
+/* Exercise a custom function and a style query before offering the model. */
+@property --capable{syntax:"<integer>";inherits:true;initial-value:0}
+@function --check-model(){result:if(style(--check:yes):1;else:0)}
+@supports (opacity:calc(1px / 1px)) and (field-sizing:content){
+  main{--check:yes;--capable:--check-model()}
+}
+.story-app,.single-help,.openings,.hint,.write,.entry>input{display:none}
+.manual,.entry,.ruler{display:contents}
+.compat{margin-bottom:24px}
+.compat p{max-width:56ch;margin:10px 0 16px;color:var(--muted)}
+.compat a{display:inline-block;font-weight:600;padding:6px 0}
+@container style(--capable:1){.story-app{display:block}.compat{display:none}}
+.wait span{display:none}
+#prompt:valid:not(:focus)+.measure .wait span{
+  display:block;animation:offer 0s 8s both;font-size:14px;margin-top:8px
+}
+#prompt:valid:not(:focus)+.measure .wait{display:flex;flex-direction:column-reverse;justify-content:center}
+@container style(--ready:1){#prompt:valid:not(:focus)+.measure .wait{display:none}}
+@keyframes offer{from{visibility:hidden}to{visibility:visible}}
+@property --unit{syntax:"<length>";inherits:true;initial-value:1px}
+#story+span+span,.modes .two{display:none}
+/* fields */
+@supports /* webkit */{
+  .story-app{position:relative}
+  .single-help{display:block}
+  .line-help,.modes label:has(#word),#story+span{display:none}
+  .modes .two,#story+span+span{display:block}
+  .modes label:has(#story){order:-1}
+  /* Explicitly stop style evaluation in WebKit at the requested length. */
+  main:has(#story:checked) .advance{display:none}
+  @container style(--periods:1){main:has(#sentence:checked) .advance{display:none}}
+  @container style(--periods:2){main:has(#two:checked) .advance{display:none}}
+  @container style(--periods:4){main:has(#long:checked) .advance{display:none}}
+  @container style(--periods:8){main:has(#chapter:checked) .advance{display:none}}
+  .ruler{--unit:1ch}
+  .scanner:has(#prompt:valid:not(:focus)){--pass0:0;transition:none}
+  .story-app .capture{transition:none;--ready:1;/* slots */}
+  /* prompts */
+  .story-app :is(#prompt,.reading,.help,.edit),.scanner::before{display:none}
+  .workbench{position:static;width:var(--width);font:var(--body)}
+  .rail{padding:0}
+  .roll{width:106px;height:42px;top:1px;right:0;font-size:15px}
+  .openings{display:flex;width:min(340px,100% - 116px);gap:2px;padding:3px;background:#dce6f7;border-radius:11px}
+  .openings label,.write label{display:block;position:relative;flex:1}
+  .openings input,.write input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0}
+  .openings span,.write span{display:block;text-align:center;padding:10px 3px;border-radius:8px;font-size:14px;font-weight:500;color:var(--muted)}
+  .openings :checked+span{background:white;color:var(--blue);box-shadow:0 1px 4px #25365c24;font-weight:600}
+  .openings input:focus-visible+span,.write label:has(:focus-visible){outline:2px solid var(--blue);outline-offset:2px}
+  .hint,.write p{font-size:14px;line-height:1.45;color:var(--muted)}
+  .hint{display:block;margin:10px 3px 16px;max-width:62ch}
+  .story-app:has(#custom:checked) :is(.hint,.roll){display:none}
+  .story-app:has(#custom:checked) .write{display:block;margin:10px 3px 16px}
+  .write label{position:absolute;top:1px;right:0;width:106px}
+  .write span{background:var(--blue);color:white;font-weight:600;padding-block:11px}
+  .write :checked+span,.write input:not(:checked)~span:last-child,.write .invalid{display:none}
+  .story-app:has(#custom:checked) .manual{display:block;overflow:clip}
+  .story-app:has(#custom:checked):has(#run:not(:checked)) .manual{
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:2px 2px 24px
+  }
+  .story-app:has(#custom:checked):has(#run:not(:checked)) .workbench{display:none}
+  .story-app:has(#custom:checked) .entry>input{
+    display:block;appearance:none;width:100%;min-width:0;border:1px solid var(--line);
+    margin:0;padding:12px 9px;border-radius:10px;font:var(--body);background:white;color:var(--ink)
+  }
+  .story-app .entry>input:invalid{border-color:#a23c24}
+  .story-app:is(:has(.entry>input:invalid),:not(:has(.entry>input:not(:placeholder-shown)))) .write .invalid{
+    display:block;color:#a23c24
+  }
+  .story-app:is(:has(.entry>input:invalid),:not(:has(.entry>input:not(:placeholder-shown)))) .write label{display:none}
+  .story-app:has(#custom:checked):has(#run:checked) .entry{
+    display:block;width:max-content;min-width:1px;font:96px/1 StoryMeter
+  }
+  .story-app:has(#custom:checked):has(#run:checked) .entry>input{
+    field-sizing:content;width:auto;visibility:hidden;pointer-events:none;font:inherit;
+    height:1px;padding:0;margin-bottom:-1px;border:none;letter-spacing:0;word-spacing:0
+  }
+  .story-app:has(#custom:checked):has(#run:checked) .ruler{display:block;container-type:inline-size;width:100%}
+  /* widths */
+  @media(max-width:370px){
+    .openings{width:calc(100% - 94px)}
+    .roll,.write label{width:87px;gap:4px}
+    .openings span,.write span,.roll{font-size:12px}
+  }
+}

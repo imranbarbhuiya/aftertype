@@ -1,0 +1,38 @@
+.routing,.bank-view{display:flex;align-items:center}
+.routing{gap:12px;flex-wrap:wrap}
+.routing .reduce{order:0}
+.selected-expert{white-space:nowrap;font-variant-numeric:tabular-nums}
+.selected-expert::after{counter-reset:chosen calc(1 + var(--route));content:"Expert " counter(chosen) " / 32";color:var(--ink);font-weight:600}
+.bank-view{gap:2px}
+.bank-view i{width:3px;height:14px;border-radius:1px;background:var(--blue);--lit:max(0,1 - abs(var(--route) - var(--index)));opacity:calc(.17 + .83 * var(--lit));transform:scaleY(calc(1 + .4 * var(--lit)))}
+.baseline,main:has(#experts:not(:checked)) :is(.selected-expert,.bank-view){display:none}
+main:has(#experts:not(:checked)) .baseline{display:inline}
+.ownership{gap:12px 16px}
+.ownership>.reduce{margin-left:auto}
+section:not(:has(#block3:checked)) :is(.cross-map,.cross-help),
+section:has(#block3:checked) :is(.local-map,.local-range,.upper-help,.matrix:not(.cross-map)){display:none}
+main:has(#experts:not(:checked)) .cross-map .cell{background:#e5ebf4}
+main:has(#experts:not(:checked)) .cross-map .cell::before{content:"–"}
+main:has(#experts:not(:checked)) .cross-help{font-size:0}
+main:has(#experts:not(:checked)) .cross-help::after{content:"Turn on Experts to run the third pass.";font-size:14px}
+.linebox{position:relative}
+@media(hover:hover){
+  main:has(#experts:checked) .glyph:hover::before{text-decoration:underline;text-underline-offset:.12em;cursor:help}
+  main:has(#experts:checked) .glyph:hover::after{position:absolute;bottom:6px;left:6px;counter-reset:unit calc(1 + var(--route)) drawn var(--winner);content:"Expert " counter(unit) " · “" counter(drawn,word) "”";font:500 13px/1.25 "Helvetica Neue",Arial,sans-serif;letter-spacing:0;color:var(--muted);pointer-events:none}
+}
+@media(max-width:930px){
+  .routing{width:100%}
+  .ownership>.reduce{margin-left:0}
+}
+@media(max-width:550px){
+  .routing{gap:8px}
+  .bank-view{gap:1px}
+  .bank-view i{width:2px}
+  .ownership{gap:10px}
+  .attention-title .window span{padding-inline:7px}
+}
+@media(max-width:410px){
+  .bank-view{width:100%;gap:3px}
+  .bank-view i{flex:1;height:7px}
+}
+@media(hover:none){.help::before{content:"Use letters, spaces, commas and periods. Turn off Experts to compare with Object memory."}}
