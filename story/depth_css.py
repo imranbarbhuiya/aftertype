@@ -9,6 +9,7 @@ from story import (
     VOCAB,
     association,
     association_css,
+    event_css,
     expert_css,
     memory_css,
     object_css,
@@ -110,6 +111,9 @@ def network(weights, words, rules, declare, typed, local):
     if objects:
         roles = object_css.stream(weights, words, rules, typed, local)
         object_css.trail(roles, rules, typed)
+    replay = "eventIn" in weights
+    if replay:
+        event_css.stream(weights, words, rules, typed, local)
     aligned = "roleInput" in weights
     if aligned:
         answers = role_css.cache(words, rules, typed, local)
@@ -212,7 +216,9 @@ def network(weights, words, rules, declare, typed, local):
     if objects:
         object_css.read(weights, roles, var, linear)
     if aligned:
-        role_css.retrieve(weights, var)
+        role_css.retrieve(weights, var, replay=replay)
+        if replay:
+            event_css.retrieve(weights, var)
         role_css.ceiling(VOCAB, var)
     output = "final"
     if experts:
@@ -235,6 +241,8 @@ def network(weights, words, rules, declare, typed, local):
         bias = weights["bias"]["values"][i]
         change = sampling.adjust(i, CONTEXT - 1)
         correction = object_css.adjust(i, roles[i]) if objects else ""
+        if replay and roles[i] == object_css.PERSON:
+            correction = f" + if(style(--eventAnswer:0):calc(0{correction});else:0)"
         if not aligned:
             change += correction
         if i in sampling.EMIT:
@@ -265,6 +273,8 @@ def network(weights, words, rules, declare, typed, local):
         if aligned:
             var(f"raw{i}", score)
             lift = role_css.adjust(i) if i in answers else ""
+            if replay and roles[i] == object_css.PERSON:
+                lift += event_css.adjust(i)
             score = f"calc(var(--raw{i}){lift}{costs})"
         var(f"z{i}", score)
     valid = [i for i in range(VOCAB) if i not in (PAD, UNKNOWN)]

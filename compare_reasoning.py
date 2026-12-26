@@ -197,6 +197,7 @@ def report(results):
 
 
 if __name__ == "__main__":
+    import event_stories
     import expert_stories
     import object_stories
     import role_stories
@@ -217,3 +218,5 @@ if __name__ == "__main__":
     compare(expert_stories)
     print("Roles")
     compare(role_stories)
+    print("Events")
+    compare(event_stories)

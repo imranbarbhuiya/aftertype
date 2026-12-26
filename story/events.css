@@ -1,0 +1,21 @@
+.event-log,.journey{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.event-log{margin-right:auto}
+.journey{gap:6px 10px}
+.journey b{display:inline-block;color:var(--ink);margin-right:3px;counter-reset:thing var(--eventItem)}
+.journey b::before{content:counter(thing,word)}
+.journey b::first-letter{text-transform:uppercase}
+.stop{counter-reset:person var(--who)}
+.stop::before{content:counter(person,word)}
+.stop:not(.s0)::after{content:" →";color:#65809f;margin-left:6px}
+.s3{--who:var(--eventTrail3)}.s2{--who:var(--eventTrail2)}.s1{--who:var(--eventTrail1)}
+.s0{--who:var(--eventTrail0);background:#d9f1eb;color:#116554;padding:3px 9px;border-radius:6px;font-weight:600}
+.event-off,.no-event{display:none}
+@container style(--eventTrail3:0){.s3{display:none}}
+@container style(--eventTrail2:0){.s2{display:none}}
+@container style(--eventTrail1:0){.s1{display:none}}
+@container style(--eventTrail0:0){.journey{display:none}.no-event{display:block}}
+main:has(#events:not(:checked)) .event-off{display:block}
+main:has(#events:not(:checked)) :is(.no-event,.journey){display:none}
+@container not style(--eventAnswer:0){.ownership :is(.no-link,.trail,.no-roles){display:none}}
+@media(max-width:550px){.journey{gap:5px 7px}.event-log{gap:10px;width:100%;border-bottom:1px solid #d6e1f3;padding-bottom:10px}.stop:not(.s0)::after{margin-left:4px}}
+@media(hover:none){.help::before{content:"Change Timmy to Ben to see who gets the ball back."}}

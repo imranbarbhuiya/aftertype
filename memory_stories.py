@@ -45,7 +45,8 @@ def distance(rows):
 
 
 def evaluate(
-    text, count=TEST_STORIES, *, associations=False, updates=False, routed=False, ablate=False, aligned=False
+    text, count=TEST_STORIES, *, associations=False, updates=False, routed=False,
+    ablate=False, aligned=False, events=False
 ):
     data = load()
     baseline = deep_stories.load()
@@ -64,7 +65,12 @@ def evaluate(
         ("Memory 32", data, CONTEXT),
         ("Memory 128", data, HISTORY),
     )
-    if aligned:
+    if events:
+        import event_stories
+        import role_stories
+
+        variants = (("Roles", role_stories.load(), HISTORY), ("Events", event_stories.load(), HISTORY))
+    elif aligned:
         from story import experts, roles
 
         variants = (("Experts", experts.load(), HISTORY), ("Roles", roles.load(), HISTORY))
@@ -95,6 +101,7 @@ def evaluate(
         elif name == "Experts only":
             p["o2"].fill(0)
         hits, losses = [], []
+        queries = answered = 0
         if name == "Experts":
             from expert_stories import route
             from story.experts import COUNT
@@ -105,11 +112,17 @@ def evaluate(
         ):
             if name == "Experts":
                 counts += np.bincount(route(p, features), minlength=COUNT)
+            elif name == "Events":
+                answers, modes, _ = event_stories.retrieve(p, batch[:, :-1])
+                queries += np.count_nonzero(modes)
+                answered += np.count_nonzero(answers)
             truth = batch[:, -1]
             hits.append(y.argmax(1) == truth)
             losses.append(-np.log(y[np.arange(len(batch)), truth]))
         if name == "Experts":
             print(f"Expert counts {counts.tolist()}", flush=True)
+        elif name == "Events":
+            print(f"Event queries {queries:,}, answers {answered:,} on {len(valid):,} prefixes")
         hit, loss = np.concatenate(hits), np.concatenate(losses)
         for label, mask in groups.items():
             print(
@@ -122,6 +135,7 @@ def evaluate(
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     version = parser.add_mutually_exclusive_group()
+    version.add_argument("--events", action="store_true", help="Replay object histories")
     version.add_argument("--roles", action="store_true", help="Enable actor and place retrieval")
     version.add_argument("--experts", action="store_true", help="Run the mixture of experts")
     version.add_argument("--objects", action="store_true", help="Enable object ownership tracking")
@@ -149,9 +163,14 @@ if __name__ == "__main__":
             updates=args.objects,
             routed=args.experts,
             aligned=args.roles,
+            events=args.events,
             ablate=args.ablate,
         )
-    if args.roles:
+    if args.events:
+        import event_stories
+
+        data = event_stories.load()
+    elif args.roles:
         from story import roles
 
         data = roles.load()

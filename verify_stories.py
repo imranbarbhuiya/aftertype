@@ -13,6 +13,7 @@ import numpy as np
 import association_stories
 import checkpoint
 import deep_stories
+import event_stories
 import expert_stories
 import long_stories
 import memory_stories
@@ -26,6 +27,7 @@ from story import (
     association_ui,
     depth,
     depth_css,
+    event_ui,
     lookup,
     memory,
     memory_css,
@@ -105,7 +107,9 @@ def generate(
     routed=False,
     page_path=None,
     aligned=False,
+    replay=False,
 ):
+    aligned = aligned or replay
     routed = routed or aligned
     updates = updates or routed
     associations = associations or updates
@@ -143,7 +147,7 @@ def generate(
                 ("Count the flowers", 42, 0.6, True, 1),
             )
         if aligned:
-            reference, filename = role_stories, "index.html"
+            reference, filename = role_stories, "roles.html"
             far = role_ui.OPENING.replace("The girl", "It was a nice day. " * 8 + "The girl")
             samples = (
                 (role_ui.OPENING, depth.DEFAULT_SEED, 0.6, True, 2),
@@ -152,6 +156,21 @@ def generate(
                 (far, 12, 0.6, False, 1),
                 ("Max had a drum. He gave it to Joe. Now the boy with the drum was", 12, 0.6, True, 1),
                 *samples,
+            )
+        if replay:
+            reference, filename = event_stories, "index.html"
+            story = event_ui.OPENING.rsplit(".", 1)[0] + ". "
+            samples = (
+                (event_ui.OPENING, depth.DEFAULT_SEED, 0.6, True, 2),
+                (event_ui.OTHER, depth.DEFAULT_SEED, 0.6, True, 1),
+                (story + "The boy who kicked the ball was", 42, 0.6, True, 1),
+                (story + "The boy who caught the ball was", 12, 0.6, True, 1),
+                (story + "It was a nice day. " * 9 + "Lily got the ball from", 42, 0.6, False, 1),
+                (("Ben had a ball. Max had a kite. Ben gave it to Amy. Amy gave it to Tim. "
+                 "Tim gave it back. Amy gave it back. The ball was now with"), 42, 0.6, True, 1),
+                ("Lily had a drum. Lily gave it to Tom. He did not give it back. The drum was with", 42, 0.6, True, 1),
+                *samples[:2],
+                *samples[4:6],
             )
     elif deep:
         reference, filename, samples = deep_stories, "deep.html", DEEP_SAMPLES
@@ -211,7 +230,12 @@ def generate(
                 _, _, _, cross, routes = expert_stories.analyze(params, windows)
                 if aligned:
                     answers, ages, _ = role_stories.retrieve(params, windows)
+                if replay:
+                    people, modes, trails = event_stories.retrieve(params, windows)
                 for k, fields in enumerate(heads):
+                    if replay:
+                        fields.update(eventMode=modes[k], eventAnswer=people[k])
+                        fields.update({f"eventTrail{j}": v for j, v in enumerate(trails[k, ::-1])})
                     if aligned:
                         fields.update(roleAge=ages[k], roleAnswer=answers[k])
                     fields["route"] = routes[k]
@@ -245,6 +269,8 @@ def generate(
         enable += '<input type="checkbox" id="experts" hidden checked>'
     if aligned:
         enable += '<input type="checkbox" id="roles" hidden checked>'
+    if replay:
+        enable += '<input type="checkbox" id="events" hidden checked>'
     html = f"""{head}
 <style>
 @property --ok {{syntax:"<integer>"; inherits:true; initial-value:0}}
@@ -273,13 +299,16 @@ if __name__ == "__main__":
     version.add_argument("--memory", action="store_true", help="Check the 128-token memory model")
     version.add_argument("--associations", action="store_true", help="Check associative memory")
     version.add_argument("--objects", action="store_true", help="Check ownership changes")
+    version.add_argument("--events", action="store_true", help="Check the event log and returns")
     version.add_argument("--roles", action="store_true", help="Check actor and place retrieval")
     version.add_argument("--experts", action="store_true", help="Check the routed model")
     parser.add_argument("--out", type=Path)
     parser.add_argument("--page", type=Path, help="Page generated with build_stories.py --out")
     args = parser.parse_args()
     label = (
-        "roles"
+        "events"
+        if args.events
+        else "roles"
         if args.roles
         else "experts"
         if args.experts
@@ -308,4 +337,5 @@ if __name__ == "__main__":
         args.experts,
         page_path=args.page,
         aligned=args.roles,
+        replay=args.events,
     )
