@@ -3,7 +3,15 @@
 from math import sqrt
 
 from learn import char_model as model
-from learn.compiler import Graph, Sheet, columns, matrices, select, update_rules
+from learn.compiler import (
+    Graph,
+    Sheet,
+    columns,
+    indicator,
+    matrices,
+    select,
+    update_rules,
+)
 from network_css import maximum, prop, total
 
 C = model.CONTEXT
@@ -22,22 +30,32 @@ TEMPERATURES = (0, 0.7, 1)
 class Decoder(Graph):
     """Each tape holds one training batch or one step of generation."""
 
-    def __init__(self, sheet):
+    def __init__(self, sheet, *, webkit=False):
         super().__init__(sheet)
+        self.webkit = webkit
+        # Small derivatives can round through zero in WebKit and reverse
+        # the first Adam update. The optimizer cancels this factor.
+        self.gradient_scale = 10_000 if webkit else 1
+        self.replay = {}
         self.e, self.q, self.k, self.v, self.o, self.r, self.up, self.down, self.lm = (
             matrices(model.SHAPES)
         )
+
+    def masked(self, token, i, value):
+        if self.webkit:
+            mask = indicator(token, i)
+            return f"calc({mask})" if value == "1" else f"calc({mask}*{value})"
+        return f"if(style(--{token}:{i}):{value};else:0)"
 
     def lookup(self, token):
         """Gather the active embedding. Send its gradient back to this row only."""
         row = []
         for column in columns(self.e):
-            y = self.value(select(token, list(enumerate(map(prop, column)))))
+            choices = list(enumerate(map(prop, column)))
+            y = self.value(select(token, choices, arithmetic=self.webkit))
             row.append(y)
             for i, w in enumerate(column):
-                self.inputs[w].append(
-                    f"if(style(--{token}:{i}):{prop(self.grad(y))};else:0)"
-                )
+                self.inputs[w].append(self.masked(token, i, prop(self.grad(y))))
         return row
 
     def rms(self, x):
@@ -97,35 +115,44 @@ class Decoder(Graph):
     def target(self, z, token):
         """Do not count right-padding as an end token or a training example."""
         probs, peak, denom = self.normalize(z)
-        target = self.value(select(token, [(j + 1, prop(s)) for j, s in enumerate(z)]))
+        choices = [(j + 1, prop(s)) for j, s in enumerate(z)]
+        target = self.value(select(token, choices, arithmetic=self.webkit))
         mask = f"sign({prop(token)})"
+        scale = f" * {self.gradient_scale}" if self.gradient_scale != 1 else ""
         for i, (s, p) in enumerate(zip(z, probs, strict=True), 1):
-            hot = f"if(style(--{token}:{i}):1;else:0)"
-            self.inputs[s].append(f"{mask}*({prop(p)} - {hot}) / var(--count)")
+            hot = self.masked(token, i, "1")
+            self.inputs[s].append(f"{mask}*({prop(p)} - {hot}){scale} / var(--count)")
         return self.value(
             f"calc({mask}*({prop(peak)} - {prop(target)} + log({prop(denom)})))"
         )
 
 
-def batch(sheet, *, line_size=N, skip_first=False):
-    g = Decoder(sheet)
+def batch(sheet, *, line_size=N, skip_first=False, webkit=False):
+    g = Decoder(sheet, webkit=webkit)
+    forward, backward = g.forward, g.backward
     # Project each character once. The target never reaches its own query,
     # and adjacent queries reuse seven keys and values.
     losses, hits = [], []
     for i in range(N):
         # A replayed line starts with its own empty context.
         if i % line_size == 0:
+            g.forward, g.backward = forward, backward
+            # The padding embedding contributes to shared weight derivatives.
+            # Keep its RMS denominator defined even for an absent line.
             window = [g.project_token(g.e[0])] * C
+            if webkit and i:
+                g.forward, g.backward = g.replay[i] = ([], [])
             if skip_first:
                 window = window[1:] + [g.project_token(g.lookup(f"c{i}"))]
                 continue
         z, _ = g.predict(window)
         losses.append(g.target(z, f"c{i}"))
-        guess = g.winner(z, f"guess{i}")
+        guess = g.winner(z, f"guess{i}", dest=forward)
         hit = f"calc(1 - sign(abs({prop(guess)} + 1 - var(--c{i}))))"
-        hits.append(sheet.put(g.forward, hit, f"hit{i}", kind="integer", shared=True))
+        hits.append(sheet.put(forward, hit, f"hit{i}", kind="integer", shared=True))
         if (i + 1) % line_size:
             window = window[1:] + [g.project_token(g.lookup(f"c{i}"))]
+    g.forward, g.backward = forward, backward
     sheet.put(g.forward, f"calc(({total(losses)}) / var(--count))", "loss", shared=True)
     sheet.put(g.forward, f"calc({total(hits)})", "correct", kind="integer", shared=True)
     g.gradients(PARAMETERS)
@@ -206,8 +233,8 @@ def trainer(sheet):
     sheet.rules.append("}")
 
 
-def generator(sheet):
-    g = Decoder(sheet)
+def generator(sheet, *, webkit=False):
+    g = Decoder(sheet, webkit=webkit)
     out = g.forward
     window = [g.project_token(g.lookup(f"in{i}")) for i in range(C)]
     z, a = g.predict(window)
@@ -230,7 +257,9 @@ def generator(sheet):
     skip = " + ".join(f"max(0,sign({prop(x)} - {prop(threshold)}))" for x in acc[:-1])
     sheet.put(
         out,
-        f"if(style(--temp:0):calc(1 + var(--top));else:calc({V} - ({skip})))",
+        "calc(1 + var(--top))"
+        if webkit
+        else f"if(style(--temp:0):calc(1 + var(--top));else:calc({V} - ({skip})))",
         "winner",
         shared=True,
         kind="integer",

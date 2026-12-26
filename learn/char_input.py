@@ -16,7 +16,7 @@ HALF = 24  # Keep each OpenType lookbehind under the shaper's context limit.
 UNIT = 32**2
 
 
-def _font():
+def _font(*, webkit=False):
     """ss01 measures characters 0..2, ss02 measures 3..5, etc., from the left."""
     widths = {".notdef": 0, "unit": UNIT}
     cmap = {ord("0"): "unit"}
@@ -28,6 +28,10 @@ def _font():
         rules.append(f"@{prefix} = [{' '.join(names)}];")
     for i, char in enumerate(ALPHABET, 1):
         cmap[ord(char)] = cmap[ord(char.upper())] = f"raw{i}"
+    if webkit:
+        # WebKit shapes each side of an ordinary space independently.
+        # An underscore keeps the run intact but encodes the same token.
+        cmap[ord("_")] = cmap[ord(" ")]
 
     # Each scan selects one triple. Mark the second half first to bound the
     # lookbehind. Include already substituted glyphs in the prefix checks.
@@ -83,7 +87,9 @@ def _phases(capacity):
     return range(1, (capacity + GROUP - 1) // GROUP + 1)
 
 
-def field(name, capacity, default, label, minimum=1, *, capacities=CAPACITIES):
+def field(
+    name, capacity, default, label, minimum=1, *, capacities=CAPACITIES, webkit=False
+):
     """Wrap downstream markup in a reader.
 
     A completed corpus exposes --corpusReady:1, --corpusLength and the
@@ -101,18 +107,24 @@ def field(name, capacity, default, label, minimum=1, *, capacities=CAPACITIES):
         raise ValueError("Invalid initial text")
     passes = "".join(f'<div class="{name}-pass{i}">' for i in _phases(capacity))
     required = " required" if minimum else ""
+    space = "_" if webkit else " "
+    hint = ' enterkeyhint="done"' if webkit else ""
+    default = default.replace(" ", space)
+    layers = ["measure", "capture", "output"]
+    if webkit:
+        layers.insert(1, "reading")
     start = (
         f'<div class="char-reader reader-{name}">{passes}<div class="{name}-rail">'
-        f'<input id="{name}" type="text"{required} maxlength="{capacity}" '
-        f'pattern="[a-zA-Z .,!\']{{{minimum},{capacity}}}" value="{escape(default)}" '
+        f'<input id="{name}" type="text"{hint}{required} maxlength="{capacity}" '
+        f'pattern="[a-zA-Z{space}.,!\']{{{minimum},{capacity}}}" value="{escape(default)}" '
         f'aria-label="{escape(label)}" autocomplete="off" autocapitalize="off" '
         'autocorrect="off" spellcheck="false" placeholder="">'
-        f'<div class="{name}-measure"><div class="{name}-capture"><div class="{name}-output">'
+        + "".join(f'<div class="{name}-{layer}">' for layer in layers)
     )
-    return start, "</div>" * (5 + len(_phases(capacity)))
+    return start, "</div>" * (2 + len(layers) + len(_phases(capacity)))
 
 
-def _rules(name, capacity):
+def _rules(name, capacity, *, webkit=False):
     phases = _phases(capacity)
     slots = [f"--{name}{i}" for i in range(capacity)]
     passes = [f"--{name}Pass{i}" for i in range(len(phases) + 1)]
@@ -147,7 +159,7 @@ def _rules(name, capacity):
     yield (
         f"@container {active}{{.reader-{name} #{name}{{position:static;min-width:0;max-width:none;"
         "width:auto;field-sizing:content;border:none;padding:0;height:1px;margin:0 0 -1px;"
-        "font:64px/1 CharMeter;opacity:0;pointer-events:none;letter-spacing:0;word-spacing:0}}"
+        f"font:{_meter(webkit)};opacity:0;pointer-events:none;letter-spacing:0;word-spacing:0}}}}"
     )
     capture = f".{name}-capture"
     yield (
@@ -167,6 +179,13 @@ def _rules(name, capacity):
     # advance of UNIT font units, so dividing by 1ch cancels the font scale.
     # Delay changes to all other slots, holding each completed group in place.
     code = f"round(nearest,100cqi / 1ch * {UNIT},1)"
+    if webkit:
+        # A resize can invalidate a delayed transition that depends on cqi.
+        # Resolve the width on a parent so the capture sees only an integer.
+        group = f"--{name}Group"
+        yield f'@property {group}{{syntax:"<integer>";inherits:true;initial-value:0}}'
+        yield f".{name}-reading{{{group}:{code}}}"
+        code = f"var({group})"
     for i in phases:
         first = (i - 1) * GROUP
         targets = slots[first : first + GROUP]
@@ -187,15 +206,21 @@ def _rules(name, capacity):
     yield f"@container style({phase}:0){{{capture}{{transition:none}}}}"
 
 
-def css(capacities=CAPACITIES, *, box="left:0;width:100%;"):
+def _meter(webkit):
+    # WebKit can reserve 2px for an empty group. At 96px a font unit is
+    # 6px, so the reserved width rounds down to zero instead of letter a.
+    return "96px/1 CharMeter" if webkit else "64px/1 CharMeter"
+
+
+def css(capacities=CAPACITIES, *, box="left:0;width:100%;", webkit=False):
     fields = ",".join(f"#{name}" for name in capacities)
     outputs = ",".join(f".{name}-output" for name in capacities)
     return "\n".join(
         [
-            f'@font-face{{font-family:CharMeter;src:url(data:font/ttf;base64,{_font()}) format("truetype")}}',
+            f'@font-face{{font-family:CharMeter;src:url(data:font/ttf;base64,{_font(webkit=webkit)}) format("truetype")}}',
             (
                 ".char-reader{position:relative;container-type:inline-size;overflow-x:clip;"
-                "padding-top:var(--editor-height,48px);font:64px/1 CharMeter;letter-spacing:0;word-spacing:0}"
+                f"padding-top:var(--editor-height,48px);font:{_meter(webkit)};letter-spacing:0;word-spacing:0}}"
             ),
             (
                 '.char-reader::before{content:"0";position:absolute;top:0;left:0;width:1px;height:1px;'
@@ -210,7 +235,7 @@ def css(capacities=CAPACITIES, *, box="left:0;width:100%;"):
             *(
                 rule
                 for name, capacity in capacities.items()
-                for rule in _rules(name, capacity)
+                for rule in _rules(name, capacity, webkit=webkit)
             ),
         ]
     )

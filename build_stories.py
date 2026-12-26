@@ -279,7 +279,9 @@ def build(
         if classic
         else '<a href="index.html">Stories</a><strong aria-current="page">Sampling</strong>',
         "MODEL": css(data, classic),
-        "READER": "\n".join(reader.rules(slots, 32 if classic else 1, recent=context)),
+        "READER": "\n".join(
+            reader.rules(slots, 32 if classic else 1, recent=context, long_input=locations)
+        ),
         "LABELS": " ".join(f'"{w}"' for w in labels),
         "NEXT": " ".join(f'" {w}"' for w in labels[2:]),
         "CAPS": " ".join(f'" {w.title()}"' for w in labels[2:]),
@@ -316,8 +318,14 @@ def build(
                     event_ui.customize(fields)
                     if locations:
                         spatial_ui.customize(fields)
-                        fields["STORIES_LINK"] += '<a href="continual.html">Train</a>'
+                        fields["STORIES_LINK"] += (
+                            '<a class="train" href="continual.html">Train</a>'
+                            '<a class="webkit-train" href="webkit.html">Train</a>'
+                        )
                         fields["SAMPLING_CSS"] += (
+                            "nav .webkit-train{display:none}"
+                            f"@supports ({alternate.TOUCH}) and (field-sizing:content) and (timeline-scope:--t){{"
+                            "nav .train{display:none}nav .webkit-train{display:block}}"
                             "@media(max-width:430px){nav>*{padding-inline:6px}}"
                             "@media(max-width:390px){nav>*{padding-inline:5px}nav{font-size:12px}}"
                         )
@@ -357,7 +365,7 @@ def build(
         presets = role_ui.PRESETS if aligned else None
         if replay:
             presets = spatial_ui.PRESETS if locations else event_ui.PRESETS
-        page = alternate.install(page, words, presets)
+        page = alternate.install(page, words, presets, long_input=locations)
     if "{{" in page:
         raise ValueError("Missing template value")
     dest.write_text(page)

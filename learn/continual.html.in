@@ -25,6 +25,7 @@ a:hover,button:hover,summary:hover{text-decoration:underline}
 button,select,summary,label{cursor:pointer;font:inherit}
 button,select{border:0;background:transparent;padding:0}
 button,summary{font-weight:600}
+.custom-link{display:none}
 :focus-visible,input[type=radio]:focus-visible+label{outline:3px solid #6383ff;outline-offset:2px;border-radius:6px}
 header,.brand,nav,.mark,.intro,.headline,.meta,.option,.guide,.bar,footer{display:flex;align-items:center}
 header,.intro,.headline,.meta,.guide,footer{justify-content:space-between;gap:12px}
@@ -119,22 +120,15 @@ footer{margin:18px 4px;flex-wrap:wrap;color:var(--muted);font-size:13px}
 details{padding:14px 4px;border-top:1px solid var(--line)}
 summary{font-size:15px;color:#204aa9}
 details p{margin:10px 0;font-size:15px;max-width:82ch}
-.compat{padding:10px 0}
+.compat{padding:22px 24px;background:#fff;border:1px solid #b6caec;border-radius:18px;box-shadow:0 4px 0 #ccdafa}
+.compat a{display:block;width:fit-content;color:white;background:var(--blue);border-radius:9px;padding:10px 15px;margin-top:14px;font-weight:600}
 form{display:none}
 @property --test{syntax:"<number>";inherits:true;initial-value:0}
-main{--test:if(style(--on:1):sin(90deg);else:0);--on:1}
-@supports (timeline-scope:--t) and (animation-timeline:--t){
+main{--test:{{TEST}};--on:1}
+@supports {{REQUIRES}}(timeline-scope:--t) and (animation-timeline:--t){
  @container style(--test:1){.compat{display:none}form{display:block}}
 }
-@supports (-webkit-touch-callout:none) or (-webkit-nbsp-mode:space) or (not (field-sizing:content)){
- .control{--compact:1;--limit:16}
- .typed,.char-reader :is(#corpus,#prompt){display:none}
- .only-menu{display:inline}.menu{display:block;width:calc(100% - 178px);height:48px;font-size:16px}
- .char-reader{padding-top:0;--corpusPass0:0!important;--promptPass0:0!important}
- .reader-prompt{min-height:0}.prompt-output{padding:12px 0 0}#prompt-menu{width:100%}
- .run{top:-48px}
- {{MENUS}}
-}
+{{INPUT_CSS}}
 @media(max-width:740px){
  main{padding:18px 13px 32px}.brand{font-size:25px}.mark{display:none}
  header{flex-wrap:wrap;gap:9px;margin-bottom:22px}nav>*{padding:6px 8px;font-size:13px}
@@ -147,7 +141,7 @@ main{--test:if(style(--on:1):sin(90deg);else:0);--on:1}
  .recall,.try{margin-top:16px;padding-top:13px}.example{grid-template-columns:1fr;gap:2px;padding:9px 0}
  .reference{font-size:13px}.titles{display:none}
  .reader-prompt{padding-top:46px}.reader-prompt #prompt{width:100%}.prompt-output{padding:12px 0 0}
- @supports (-webkit-touch-callout:none) or (-webkit-nbsp-mode:space) or (not (field-sizing:content)){.reader-prompt{padding-top:0}}
+{{PRESET_MOBILE}}
  footer{gap:5px}
 }
 @media(max-width:460px){
@@ -164,12 +158,12 @@ main{--test:if(style(--on:1):sin(90deg);else:0);--on:1}
 <a class="brand" href="index.html"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Aftertype</a>
 <nav aria-label="Aftertype"><a href="index.html">Stories</a><strong aria-current="page">Train</strong><a href="attempts.html">Attempts</a><a href="https://github.com/imranbarbhuiya/aftertype" aria-label="Source code on GitHub">Source ↗︎</a></nav>
 </header>
-<p class="compat">This experiment needs CSS view timelines, math and style queries. Try a recent desktop Chrome.</p>
+<p class="compat">{{COMPAT}}</p>
 <form autocomplete="off">
 <input type="submit" hidden disabled>
 <input type="radio" id="empty" name="lesson" checked hidden>
 <div class="intro"><div><h1>Keep teaching the same GPT</h1>
-<p>Train on one sentence, then another. Can it still finish the first?</p></div>
+<p>{{INTRO}}</p></div>
 <button type="reset">Reset</button></div>
 <div class="scope"><div class="memory"><div class="control"><div class="model lab">
 <div class="headline"><label for="corpus">New lesson</label>
@@ -177,15 +171,15 @@ main{--test:if(style(--on:1):sin(90deg);else:0);--on:1}
 <div class="entry">{{CORPUS}}
 <div class="engine">{{START}}
 <div class="run">
-<div class="choice a"><input type="radio" name="lesson" id="trainA"><label for="trainA">Train<span class="typed"> 24 steps</span><span class="only-menu"> 16 steps</span></label></div>
-<div class="choice b"><input type="radio" name="lesson" id="trainB"><label for="trainB">Train<span class="typed"> 24 steps</span><span class="only-menu"> 16 steps</span></label></div>
+<div class="choice a"><input type="radio" name="lesson" id="trainA"><label for="trainA">Train<span> {{STEPS}} steps</span></label></div>
+<div class="choice b"><input type="radio" name="lesson" id="trainB"><label for="trainB">Train<span> {{STEPS}} steps</span></label></div>
 <div class="working">Training</div>
 </div>
 <div class="guide">
 <p class="start">Start with the kite. <span class="typed">Or type 2–16 characters.</span></p>
-<p class="next">Now try “My cat is gray.”</p><p class="third">Next, try “A star is gold.”</p>
+<p class="next">Now try “{{SECOND}}”</p><p class="third">Next, try “{{THIRD}}”</p>
 <p class="done">Keep going, or reset and try again with practice off.</p>
-<p class="edit">Use letters, spaces, commas, periods, apostrophes or !</p><p class="error">Enter 2–16 letters, spaces or . , ' !</p>
+<p class="edit">{{EDIT}}</p><p class="error">{{ERROR}}</p>
 <div class="bar" role="status"><i></i></div>
 </div>
 <div class="meta"><b>1,080 GPT weights</b><span class="total"></span><span class="busy-note">Updating weights…</span></div>
@@ -198,17 +192,17 @@ main{--test:if(style(--on:1):sin(90deg);else:0);--on:1}
 <div class="history"><div class="titles"><span>Training text</span><span>GPT completion</span></div>{{RECALL}}</div>
 </section>
 <section class="try">
-<div class="headline"><label for="prompt">Try a prompt</label><p class="typed">Up to 8 characters. Press Tab to generate.</p></div>
-{{PROMPT}}{{RESULT}}<p class="waiting">Use letters and simple punctuation, then press Tab.</p>{{PROMPT_END}}
+<div class="headline"><label for="prompt">Try a prompt</label><p class="typed">{{PROMPT_HINT}}</p></div>
+{{PROMPT}}{{RESULT}}<p class="waiting">{{WAITING}}</p>{{PROMPT_END}}
 </section>
 </div></div></div></div>
 <footer><span>Current tab only · Reset or reload to start over</span><span>CSS only · No JavaScript or Wasm</span></footer>
 <details><summary>How does it keep learning?</summary>
-<p>This character GPT starts with random weights. Each lesson runs <span class="typed">24</span><span class="only-menu">16</span> Adam steps in CSS. Each line starts with its own first character as context. The final 1,080 weights position invisible markers. CSS view timelines feed those positions back to the start of the next lesson. Adam’s running averages restart each time.</p>
+<p>This character GPT starts with random weights. Each lesson runs {{STEPS}} Adam steps in CSS. Each line starts with its own first character as context. The final 1,080 weights position invisible markers. CSS view timelines feed those positions back to the start of the next lesson. Adam’s running averages restart each time.</p>
 <p>The colored strip shows all the weights. Blue marks positive values and orange marks negative ones. A stronger color means a larger magnitude.</p>
 <p>With practice on, each batch includes your new line and up to two previous lines. Turn it off to train on the new line alone. Either way the model keeps its weights and the page shows the three most recent lessons. Older lines can be forgotten.</p>
 <p>Recall supplies the first word, up to eight characters. The model generates up to 16 more characters, taking the most likely next character each time. The display stops at a period or exclamation mark. The model sees only eight characters at a time and treats uppercase and lowercase alike.</p>
-<p class="only-menu">Safari uses preset sentences. Use desktop Chrome to type your own.</p>
+{{DETAILS}}
 </details>
 </form>
 </main>
