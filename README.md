@@ -4,11 +4,52 @@
 
 Aftertype runs trained language models in Chrome’s CSS engine. One text field supplies the prompt. CSS computes attention, next-token probabilities and a new draw for each generated word or period. Each demo is a single HTML file you can open offline. There’s no JavaScript, WebAssembly, inference server or separate download for the weights.
 
+## Who had the kite?
+
+Open [Associative memory](https://aftertype.parbez.me/) in desktop Chrome or download [index.html](index.html). Lily has a blue kite and Mia has a blue ball. Both facts are outside the model’s 32-token attention span when it reaches *Lily went to get her blue …*
+
+1. Choose **1 token** and set **Temperature** to **Off**. With **Associations** on, `kite` leads at **97.2%**. The underline points to the mention 48 tokens back that raised its score.
+2. Turn **Associations** off. With the same prompt and attention weights, `ball` leads at **82.1%**. The model remembers both objects but has lost the order of the opening sentences.
+3. Turn **Associations** back on, change the last `Lily` to `Mia` and press Tab. The prediction changes to `ball`. For a harder test, keep the ending fixed and swap only `kite` and `ball` at the start. The word counts and the latest 32 tokens stay exactly the same.
+
+### How a stylesheet follows a clue
+
+The new model has **246,505 parameters**. It keeps the 219,123 parameters of [Story memory](#can-css-remember-a-story) fixed. The [additional layer](story/association_css.py) runs before sampling on every prediction, including the generated continuation.
+
+- The query contains up to 12 recent tokens. If a sentence has only one to four words so far, the query can include part of the previous sentence. This gives the model a chance to resolve an ending like *It was a …*
+- For each eligible word, CSS looks up its latest mention from 18 to 128 tokens back. It compares the words within five positions on either side with the query, stopping at periods. The gap keeps the query and the older phrase separate. Selecting **32** also limits this search to 32 tokens.
+- A 24-unit neural layer combines the transformer output with learned vectors for the query. It controls how strongly matches on each side affect names, colors and other content words. CSS shares those match scores across the vocabulary. A CSS function uses the age of each word to retrieve its score adjustment before softmax. The underline appears when this raises the top candidate’s score. It refers to the first prediction even if sampling chooses a different word.
+
+### Does it remember who owns what?
+
+Each test swaps two earlier facts, then asks about each role in both versions. A clean sweep takes four correct next words from the full vocabulary. Every edit lies outside the latest 32 tokens. These are hand-written diagnostics, so the different sets tell different stories.
+
+| Test | Story memory | Associations | All four right with Associations |
+| --- | ---: | ---: | ---: |
+| [Four familiar patterns at three distances](compare_memory.py) | 12/48 | 48/48 | 12/12 |
+| [Ownership, location, names and colors](compare_associations.py) | 16/160 | 115/160 | 23/40 |
+| [Fresh ownership stories](compare_transfer.py) | 10/96 | 34/96 | 3/24 |
+
+The first two sets informed development. A separate agent wrote the last set. I froze the weights before testing it. On those new stories, the model preferred the right object over the other one in both versions of 23 of 48 pairs, up from zero. Other words often scored higher than either object. In two of eight checks involving a third person, swapping the other two people’s objects also changed the top prediction for that person.
+
+The gain on ordinary prose was small. On the same 169,754 held-out TinyStories targets used below, top-1 accuracy moved from **49.777% to 49.789%** and perplexity from 7.9011 to 7.8928. The model got 79 more distant words right (45.979% to 46.316%) and lost 60 correct predictions elsewhere. Across 160 sampled stories, 58 repeated a three-token sequence, down from 64. The opening subject appeared after token 32 in 78 stories, down from 79. These counts say little about plot coherence.
+
+### Chrome verification and cost
+
+Offline Chrome 159 with JavaScript disabled matched the Python reference for all 330 generated tokens across 113 settings. Across 115,938 first-step probabilities and 35,748 attention weights, the maximum absolute difference was below 0.000009. The checks included every combination of the four switchable heads, all four temperatures, both memory lengths and both settings of Associations.
+
+The uncompressed file grew from 10.93 MB to 11.78 MB. These are medians of three runs per page on a shared Apple M3 Mac in fresh offline Chrome contexts. Openings differ, but each produced 12 tokens. The edit used the same 52-token prompt asking about Mia and produced the same 12 tokens on both pages. Times exclude download.
+
+| Page | First token on open | Two sentences on open | First token after edit | Two sentences after edit |
+| --- | ---: | ---: | ---: | ---: |
+| Story memory | 2.24 s | 3.57 s | 2.08 s | 3.51 s |
+| Associative memory | 2.43 s | 4.06 s | 2.20 s | 3.93 s |
+
 ## Can CSS remember a story?
 
-Open [Story memory](https://aftertype.parbez.me/) in desktop Chrome or download [index.html](index.html). The new model has **219,123 parameters**. Its two attention blocks still use 32 tokens. A separate learned memory can use the most recent **128 tokens**, including the generated continuation.
+Open [Story memory](https://aftertype.parbez.me/memory) in desktop Chrome or download [memory.html](memory.html). This model has **219,123 parameters**. Its two attention blocks still use 32 tokens. A separate learned memory can use the most recent **128 tokens**, including the generated continuation.
 
-[Watch the 27-second demo](https://github.com/user-attachments/assets/6a804331-0834-4167-b9aa-629fdb958001). The recording uses real Chrome output with a pointer overlay and shortened pauses between edits.
+[Watch the 27-second Story memory demo](https://github.com/user-attachments/assets/6a804331-0834-4167-b9aa-629fdb958001). The recording uses real Chrome output with a pointer overlay and shortened pauses between edits.
 
 https://github.com/user-attachments/assets/6a804331-0834-4167-b9aa-629fdb958001
 
@@ -204,7 +245,7 @@ In a separate local Chrome 159 run with page scripts and networking disabled, al
 
 The demo can still use substantial browser memory. Try **Next token** for a cheaper preview.
 
-**Hosting note.** The homepage, [Two blocks](https://aftertype.parbez.me/deep), [Sampling](https://aftertype.parbez.me/sampling) and [Long stories](https://aftertype.parbez.me/long) allow HTTP compression. On Cloudflare, a configuration rule disables Real User Monitoring for the exact hostname `aftertype.parbez.me` so the edge does not inject an analytics script. If you host a copy with automatic analytics, disable injection for your hostname or keep `no-transform` on all four pages too. The [earlier demos](_headers) still use `no-transform`.
+**Hosting note.** The homepage, [Story memory](https://aftertype.parbez.me/memory), [Two blocks](https://aftertype.parbez.me/deep), [Sampling](https://aftertype.parbez.me/sampling) and [Long stories](https://aftertype.parbez.me/long) allow HTTP compression. On Cloudflare, a configuration rule disables Real User Monitoring for the exact hostname `aftertype.parbez.me` so the edge does not inject an analytics script. If you host a copy with automatic analytics, disable injection for your hostname or keep `no-transform` on these pages too. The [earlier demos](_headers) still use `no-transform`.
 
 ### Two-sentence version
 
@@ -345,6 +386,22 @@ This is a word completer. It can invent spellings and has no sentence context. T
 
 Python is only used for training, compilation and reference checks. Run these commands from the repository root with uv installed. The supplied checkpoints are sufficient to build the model demos. The [archive](attempts.html) and [original prototype](first.html) are static files.
 
+### Associative memory
+
+```sh
+uv run --python 3.13 build_stories.py --associations
+uv run --python 3.13 memory_stories.py --associations --evaluate
+uv run --python 3.13 compare_memory.py --model associations --stories
+uv run --python 3.13 compare_associations.py
+uv run --python 3.13 compare_transfer.py
+uv run --python 3.13 test_associations.py
+uv run --python 3.13 verify_stories.py --associations
+```
+
+Open `check-associations.html` in Chrome for the CSS checks. To inspect another prompt, run `uv run --python 3.13 memory_stories.py --associations "Your opening"`. Omit `--associations` to use the previous model. Add `--short` for 32 tokens.
+
+To retrain only this layer, run `uv run --python 3.13 train_associations.py`, then rebuild. The [NumPy trainer](train_associations.py) reads 685,736 target positions from 4,096 passages on the training side of the pinned TinyStories sample and [generates](story/facts.py) 49,152 randomized questions and 16,384 follow-up positions. It skips positions where no scores can change. Synthetic positions have 0.22 times the weight of story positions. The [checkpoint](story/associations.json) records the SHA-256 of the base weights it requires.
+
 ### Story memory
 
 ```sh
@@ -385,7 +442,7 @@ uv run --python 3.13 verify_stories.py --sample
 uv run --python 3.13 verify_stories.py
 ```
 
-The build writes `index.html`, `deep.html`, `sampling.html`, `stories.html` and `long.html`. To replay a run, use the seed shown on the page and the same prompt, temperature, length and repeat setting. Add `--rank 1`, `--rank 2` or `--rank 3` for a forced first choice. The CLI assumes all heads are active and prints vocabulary words in lowercase.
+The build writes `index.html`, `memory.html`, `deep.html`, `sampling.html`, `stories.html` and `long.html`. To replay a run, use the seed shown on the page and the same prompt, temperature, length and repeat setting. Add `--rank 1`, `--rank 2` or `--rank 3` for a forced first choice. The CLI assumes all heads are active and prints vocabulary words in lowercase.
 
 Open `check-sampling.html` in Chrome for 62 green checks of the eight-token sampler, or `check-stories.html` for 60 checks of the earlier two-sentence version. They cover all eight decoded IDs, the first-step distribution, the top three choices and each step’s winner and attention values.
 

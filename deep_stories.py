@@ -85,6 +85,10 @@ def readout(p, output, x):
                     change += (older & ~seen)[:, 3:] * p["distant"]
                 change *= gate[:, None]
             scores[:, 3:] += change
+    if "linkTap" in p:
+        from association_stories import adjust
+
+        adjust(scores, p, output, x)
     return softmax(scores, 1)
 
 
@@ -154,7 +158,7 @@ def predict(
     )
 
 
-def batches(p, rows, valid, stride=48, *, window=None):
+def batches(p, rows, valid, stride=48, *, window=None, features=False):
     """Reuse overlapping states. Score each target with exactly 31 tokens of left overlap."""
     window = window or rows.shape[1] - 1
     ids = np.concatenate(
@@ -174,7 +178,8 @@ def batches(p, rows, valid, stride=48, *, window=None):
         batch = rows[selected]
         x = batch[:, -window - 1 : -1]
         output = summarize(p, high[seq, pos + CONTEXT - 1], x)
-        yield batch, readout(p, output, x)
+        result = (batch, readout(p, output, x))
+        yield (*result, output) if features else result
 
 
 def evaluate(data, text):

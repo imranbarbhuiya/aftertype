@@ -12,7 +12,10 @@ OPENING = (
 )
 
 
-def customize(fields):
+LIMITATION = "The older summary loses word order, so the model can still mix up who owns what."
+
+
+def customize(fields, detail=LIMITATION):
     fields.update(
         TITLE="Story memory",
         CONTEXT=HISTORY,
@@ -45,8 +48,8 @@ def customize(fields):
     fields["CONTEXT_INFO"] = (
         "Memory tracks when each word last appeared and adds a learned 24-number summary of the "
         "last 128 tokens. Switching to 32 shortens both memories. Faded words are outside that window. "
-        "The attention panel always numbers the newest 32 positions. The older summary loses word order, "
-        "so the model can still mix up who owns what. " + fields["CONTEXT_INFO"]
+        f"The attention panel always numbers the newest 32 positions. {detail} "
+        + fields["CONTEXT_INFO"]
     )
     fields["CONTEXT_INFO"] = fields["CONTEXT_INFO"].replace(
         "the same three tokens.",

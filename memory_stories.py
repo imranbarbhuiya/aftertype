@@ -44,7 +44,7 @@ def distance(rows):
     return np.where(match.any(1), 1 + match[:, ::-1].argmax(1), 0)
 
 
-def evaluate(text, count=TEST_STORIES):
+def evaluate(text, count=TEST_STORIES, *, associations=False):
     data = load()
     baseline = deep_stories.load()
     if baseline["words"] != data["words"]:
@@ -57,11 +57,16 @@ def evaluate(text, count=TEST_STORIES):
         "1–32": (age > 0) & (age <= CONTEXT),
         "Other": age == 0,
     }
-    for name, source, window in (
+    variants = (
         ("Two blocks", baseline, CONTEXT),
         ("Memory 32", data, CONTEXT),
         ("Memory 128", data, HISTORY),
-    ):
+    )
+    if associations:
+        from story.association import load as load_associations
+
+        variants = (variants[-1], ("Associations", load_associations(), HISTORY))
+    for name, source, window in variants:
         p = checkpoint.decode(source["weights"])
         hits, losses = [], []
         for batch, y in deep_stories.batches(p, rows, valid, window=window):
@@ -79,6 +84,9 @@ def evaluate(text, count=TEST_STORIES):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--associations", action="store_true", help="Enable the learned association layer"
+    )
     parser.add_argument("--evaluate", action="store_true")
     parser.add_argument("--corpus")
     parser.add_argument("--short", action="store_true", help="Limit memory to the latest 32 tokens")
@@ -91,8 +99,13 @@ if __name__ == "__main__":
     parser.add_argument("prompts", nargs="*")
     args = parser.parse_args()
     if args.evaluate:
-        evaluate(corpus(args.corpus)[1])
-    data = load()
+        evaluate(corpus(args.corpus)[1], associations=args.associations)
+    if args.associations:
+        from story import association
+
+        data = association.load()
+    else:
+        data = load()
     p = checkpoint.decode(data["weights"])
     words = data["words"]
     for prompt in args.prompts:
