@@ -21,7 +21,7 @@ CASES = (
 )
 
 
-def checks(trace, rank, context=None):
+def checks(trace, rank, context=None, *, head_values=None):
     expected = {f"p{i}": x for i, x in enumerate(trace[0][1])}
     expected.update(
         {f"top{i + 1}": x for i, x in enumerate(np.argsort(-trace[0][1], kind="stable")[:3])}
@@ -33,8 +33,11 @@ def checks(trace, rank, context=None):
         winner, _, attention = trace[i]
         values = expected.copy() if i == 0 else {}
         values["winner"] = winner
-        for t, weights in enumerate(attention):
-            values.update({f"a{h}{t}": x for h, x in enumerate(weights)})
+        if head_values is None:
+            for t, weights in enumerate(attention):
+                values.update({f"a{h}{t}": x for h, x in enumerate(weights)})
+        else:
+            values.update(head_values[i])
         terms = [f"abs(var(--{k}) - {x:.10g})" for k, x in values.items()]
         errors = ",".join(
             "max(" + ",".join(terms[j : j + 128]) + ")" for j in range(0, len(terms), 128)

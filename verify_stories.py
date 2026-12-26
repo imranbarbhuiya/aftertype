@@ -11,9 +11,10 @@ from pathlib import Path
 import numpy as np
 
 import checkpoint
+import deep_stories
 import long_stories
 import stories
-from story import CONTEXT, LIMIT, PAD, lookup
+from story import CONTEXT, LIMIT, PAD, depth, depth_css, lookup
 from story.sampling import LONG_LIMIT, PENALTY
 from verify_sentences import checks
 
@@ -52,26 +53,58 @@ LONG_SAMPLES = (
 )
 
 
-def generate(path, sample=False, extended=False):
+DEEP_SAMPLES = (
+    ("Lily had a blue ball. One day she went to the park and lost her", 27164, 1.2, True, 8),
+    ("Xyzzy, the cat", 12, 0.6, False, 1),
+)
+
+
+def attention_fields(params, ids, trace):
+    """Check both sets of heads, excluding positions outside each block's span."""
+    fields = []
+    for winner, _, upper in trace:
+        tokens = np.asarray([ids])
+        _, local = deep_stories.block(params, params["embed"][tokens], tokens, 0)
+        expected = {}
+        for h in range(depth.HEADS):
+            for t in range(depth.CONTEXT - depth.WINDOWS[0], depth.CONTEXT):
+                expected[f"lo{h}_{t}"] = local[0, t, h]
+            for t in range(depth.CONTEXT - depth.WINDOWS[1], depth.CONTEXT):
+                expected[f"a{h}{t}"] = upper[t, h]
+        fields.append(expected)
+        ids = ids[1:] + [winner]
+    return fields
+
+
+def generate(path, sample=False, extended=False, deep=False):
     # Reuse the page's font, selectors, native input and measurement wrappers.
     # Match several fields with the same specificity as the original ID.
+    if deep:
+        reference, filename, samples = deep_stories, "index.html", DEEP_SAMPLES
+    elif extended:
+        reference, filename, samples = long_stories, "long.html", LONG_SAMPLES
+    else:
+        reference, filename, samples = (
+            stories,
+            "sampling.html" if sample else "stories.html",
+            SAMPLES,
+        )
+    extended = extended or deep
     sample = sample or extended
-    reference = long_stories if extended else stories
     context = long_stories.CONTEXT if extended else CONTEXT
-    page = Path("long.html" if extended else "index.html" if sample else "stories.html").read_text()
+    page = Path(filename).read_text()
     head = page.split("</head>", 1)[0].replace("#prompt", ":is(.probe,#prompt)")
     start = page[page.index('<div class="workbench">') : page.index('<p class="help"')]
     start = start.replace('id="prompt"', 'class="probe" inert').replace(
         'aria-describedby="help"', ""
     )
     end = "</div>" * start.count("<div")
-    data = long_stories.load() if extended else checkpoint.read(stories.MODEL)
+    data = reference.load() if extended else checkpoint.read(stories.MODEL)
     words = data["words"]
-    tables = [np.array(t) for t in data["tables"]]
+    inputs = (words,) if deep else ([np.array(t) for t in data["tables"]], words)
     params = checkpoint.decode(data["weights"])
     rows = []
     steps = 0
-    samples = LONG_SAMPLES if extended else SAMPLES
     cases = (
         [(s, None, seed, t, reduce, n) for s, seed, t, reduce, n in samples]
         if sample
@@ -84,16 +117,20 @@ def generate(path, sample=False, extended=False):
                 "temperature": temp,
                 "reduce": reduce,
                 "sentences": n,
-                "limit": long_stories.LIMIT if extended else LONG_LIMIT,
+                "limit": depth.LIMIT if deep else long_stories.LIMIT if extended else LONG_LIMIT,
             }
             if sample
             else {"limit": LIMIT}
         )
-        trace = reference.predict(params, tables, words, prompt, rank, **options)
+        trace = reference.predict(params, *inputs, prompt, rank, **options)
         steps += len(trace)
         ids = ([PAD] * context + reference.tokenize(words, prompt))[-context:]
-        content = checks(trace, rank, ids)
-        if sample:
+        heads = attention_fields(params, ids, trace) if deep else None
+        content = checks(trace, rank, ids, head_values=heads)
+        if deep:
+            layers, end_layers = depth_css.layers()
+            content = layers + content + end_layers
+        elif sample:
             content = lookup.prompt_layers(context) + content + "</div>" * (context - 1)
         row = re.sub(r'value="[^"]+"', f'value="{prompt}"', start)
         settings = (
@@ -104,6 +141,8 @@ def generate(path, sample=False, extended=False):
         label = f"Seed {seed} · Temperature {temp}" if sample else f"Rank {rank}"
         rows.append(f'{row}<div class="engine" style="{settings}">{label} · {content}</div>{end}')
     enable = '<div hidden class="temps"><input type="radio" checked></div>' if sample else ""
+    if deep:
+        enable += '<input type="checkbox" id="names" hidden checked>'
     html = f"""{head}
 <style>
 @property --ok {{syntax:"<integer>"; inherits:true; initial-value:0}}
@@ -115,7 +154,7 @@ b::before {{counter-reset:token var(--winner);content:" ✗ " counter(token,word
 </style></head><body><main>{enable}<h1>Story checks</h1>
 <p>Expect {steps} green checks. Each case tests all {context} input positions, the
 first 1,026 probabilities and the top three IDs. Each step tests the winner and
-{context * 4} attention values. Absolute tolerance is 0.00005.</p>
+{sum(depth.WINDOWS) * depth.HEADS if deep else context * 4} attention values. Absolute tolerance is 0.00005.</p>
 {"".join(rows)}</main></body></html>"""
     path.write_text(html)
     print(f"Open {path} in Chrome. Expect {steps} green checks.")
@@ -124,9 +163,14 @@ first 1,026 probabilities and the top three IDs. Each step tests the winner and
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     version = parser.add_mutually_exclusive_group()
-    version.add_argument("--sample", action="store_true", help="Check the homepage sampler")
+    version.add_argument("--sample", action="store_true", help="Check the eight-token sampler")
     version.add_argument("--long", action="store_true", help="Check the 32-token model")
+    version.add_argument(
+        "--deep", action="store_true", help="Check both blocks of the deeper model"
+    )
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
-    label = "long" if args.long else "sampling" if args.sample else "stories"
-    generate(args.out or Path(f"check-{label}.html"), args.sample, args.long)
+    label = (
+        "deep" if args.deep else "long" if args.long else "sampling" if args.sample else "stories"
+    )
+    generate(args.out or Path(f"check-{label}.html"), args.sample, args.long, args.deep)

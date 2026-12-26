@@ -96,13 +96,51 @@ def predict(
     window=None,
 ):
     """Choose a rank at the opening or draw from the model at every step."""
+
+    def score(x):
+        return forward(p, x, heads=heads, suffixes=lookup(x, tables, VOCAB))
+
+    return generate(
+        score,
+        words,
+        prompt,
+        rank,
+        context=len(p["pos"]),
+        temperature=temperature,
+        seed=seed,
+        reduce=reduce,
+        sentences=sentences,
+        limit=limit,
+        max_chars=max_chars,
+        lengths=lengths,
+        window=window,
+    )
+
+
+def generate(
+    score,
+    words,
+    prompt,
+    rank,
+    *,
+    context,
+    temperature,
+    seed,
+    reduce,
+    sentences,
+    limit,
+    max_chars,
+    lengths,
+    window=None,
+    adjust=None,
+):
+    """Share the exact decoding policy across models."""
     if rank not in (None, 1, 2, 3):
         raise ValueError("Choose a rank from 1 to 3")
     if temperature not in TEMPERATURES or not 1 <= seed < MODULUS:
         raise ValueError("Invalid temperature or seed")
     if sentences not in lengths:
         raise ValueError(f"Sentence count must be one of {lengths}")
-    context = len(p["pos"])
     window = context if window is None else window
     if window not in (CONTEXT, context):
         raise ValueError(f"Choose a context of {CONTEXT} or {context} tokens")
@@ -113,11 +151,13 @@ def predict(
     for step in range(limit):
         x = np.array([([PAD] * context + ids)[-context:]], dtype=np.int32)
         x[:, :-window] = PAD
-        y, attention = forward(p, x, heads=heads, suffixes=lookup(x, tables, VOCAB))
+        y, attention = score(x)
         scores = y[0].copy()
         scores[[PAD, UNKNOWN]] = 0
         if reduce:
             scores[before == ids[-1]] *= np.exp(-PENALTY)
+        if step and adjust:
+            adjust(scores, ids)
         seed = seed * MULTIPLIER % MODULUS
         if rank is not None and step == 0:
             winner = int(np.argsort(-scores, kind="stable")[rank - 1])

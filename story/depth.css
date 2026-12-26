@@ -1,0 +1,17 @@
+.attention-title .window{font-size:13px;order:0}
+.local-range{font-size:13px;font-variant-numeric:tabular-nums;color:var(--muted)}
+section:has(#block1:checked) :is(.positions,.upper-help,.matrix),
+section:has(#block2:checked) :is(.local-map,.local-range){display:none}
+.local-map :is(.head,.columns){grid-template-columns:60px repeat(9,minmax(0,1fr));min-width:0}
+@media(max-width:660px){
+  .local-map :is(.head,.columns){grid-template-columns:44px repeat(9,minmax(0,1fr));gap:2px}
+}
+@media(max-width:525px){
+  header{justify-content:center}
+  .local-range{width:100%;text-align:center;padding:6px 0;line-height:1.25}
+}
+@media(max-width:365px){
+  nav{font-size:12px}
+  nav>*{padding:7px 5px}
+  .local-map :is(.head,.columns){grid-template-columns:36px repeat(9,minmax(0,1fr));gap:1px}
+}
