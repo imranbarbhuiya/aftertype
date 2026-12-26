@@ -82,9 +82,16 @@ def read_scores(p, query, output):
 
 def adjust(scores, p, output, x):
     query, row, word, side = read_targets(p, x)
+    # Each prefix can request at most one owner, but several owned items.
+    owner = np.zeros(len(x), dtype=int)
+    owner_gain = np.zeros(len(x))
     if len(row):
-        gains = read_scores(p, query, output)
-        scores[row, word] += np.clip(gains[row, side], 0, 24)
+        gains = np.clip(read_scores(p, query, output)[row, side], 0, 24)
+        scores[row, word] += gains
+        asking = side == 0
+        owner[row[asking]] = word[asking]
+        owner_gain[row[asking]] = gains[asking]
+    return owner, owner_gain
 
 
 def predict(p, words, prompt, rank=None, heads=None, *, updates=True, **options):

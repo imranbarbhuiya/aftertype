@@ -17,6 +17,7 @@ import expert_stories
 import long_stories
 import memory_stories
 import object_stories
+import role_stories
 import stories
 from story import (
     CONTEXT,
@@ -30,6 +31,7 @@ from story import (
     memory_css,
     memory_ui,
     object_ui,
+    role_ui,
 )
 from story.sampling import LONG_LIMIT, PENALTY
 from verify_sentences import checks
@@ -102,7 +104,9 @@ def generate(
     updates=False,
     routed=False,
     page_path=None,
+    aligned=False,
 ):
+    routed = routed or aligned
     updates = updates or routed
     associations = associations or updates
     history = history or associations
@@ -132,11 +136,22 @@ def generate(
                 *samples[2:],
             )
         if routed:
-            reference, filename = expert_stories, "index.html"
+            reference, filename = expert_stories, "experts.html"
             # Exercise branches not reached by the longer story examples.
             samples += (
                 ("Lucy wanted to make a cake", 12, 0.6, True, 1),
                 ("Count the flowers", 42, 0.6, True, 1),
+            )
+        if aligned:
+            reference, filename = role_stories, "index.html"
+            far = role_ui.OPENING.replace("The girl", "It was a nice day. " * 8 + "The girl")
+            samples = (
+                (role_ui.OPENING, depth.DEFAULT_SEED, 0.6, True, 2),
+                (role_ui.OTHER, depth.DEFAULT_SEED, 0.6, True, 1),
+                ("The apple was in the box. The key was in the cup. They found the apple in the", 42, 0.9, True, 1),
+                (far, 12, 0.6, False, 1),
+                ("Max had a drum. He gave it to Joe. Now the boy with the drum was", 12, 0.6, True, 1),
+                *samples,
             )
     elif deep:
         reference, filename, samples = deep_stories, "deep.html", DEEP_SAMPLES
@@ -194,7 +209,11 @@ def generate(
                     np.asarray(prefix + generated), memory.HISTORY
                 )
                 _, _, _, cross, routes = expert_stories.analyze(params, windows)
+                if aligned:
+                    answers, ages, _ = role_stories.retrieve(params, windows)
                 for k, fields in enumerate(heads):
+                    if aligned:
+                        fields.update(roleAge=ages[k], roleAnswer=answers[k])
                     fields["route"] = routes[k]
                     for j, values in enumerate(cross[k], depth.CONTEXT - depth.WINDOWS[1]):
                         fields.update({f"cross{h}_{j}": v for h, v in enumerate(values)})
@@ -224,6 +243,8 @@ def generate(
         enable += '<input type="checkbox" id="updates" hidden checked>'
     if routed:
         enable += '<input type="checkbox" id="experts" hidden checked>'
+    if aligned:
+        enable += '<input type="checkbox" id="roles" hidden checked>'
     html = f"""{head}
 <style>
 @property --ok {{syntax:"<integer>"; inherits:true; initial-value:0}}
@@ -252,12 +273,15 @@ if __name__ == "__main__":
     version.add_argument("--memory", action="store_true", help="Check the 128-token memory model")
     version.add_argument("--associations", action="store_true", help="Check associative memory")
     version.add_argument("--objects", action="store_true", help="Check ownership changes")
+    version.add_argument("--roles", action="store_true", help="Check actor and place retrieval")
     version.add_argument("--experts", action="store_true", help="Check the routed model")
     parser.add_argument("--out", type=Path)
     parser.add_argument("--page", type=Path, help="Page generated with build_stories.py --out")
     args = parser.parse_args()
     label = (
-        "experts"
+        "roles"
+        if args.roles
+        else "experts"
         if args.experts
         else "objects"
         if args.objects
@@ -283,4 +307,5 @@ if __name__ == "__main__":
         args.objects,
         args.experts,
         page_path=args.page,
+        aligned=args.roles,
     )

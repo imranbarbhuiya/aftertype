@@ -90,10 +90,15 @@ def readout(p, output, x, *, refined=None):
         from association_stories import adjust
 
         adjust(scores, p, output, x)
+    owner = owner_gain = 0
     if "writeFilter" in p:
         from object_stories import adjust as update
 
-        update(scores, p, output, x)
+        owner, owner_gain = update(scores, p, output, x)
+    if "roleInput" in p:
+        from role_stories import adjust as retrieve
+
+        retrieve(scores, p, x, owner, owner_gain)
     return softmax(scores, 1)
 
 

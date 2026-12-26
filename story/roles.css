@@ -1,0 +1,13 @@
+.role-read{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.role-read .evidence{color:#116554}
+.role-read b{background:#d9f1eb;border-radius:6px;padding:4px 9px;margin-right:8px}
+.role-read b::before{counter-reset:found var(--roleAnswer);content:counter(found,word)}
+.evidence::after{counter-reset:age var(--roleAge);content:counter(age) " tokens back"}
+.evidence,.no-roles,main:has(#roles:not(:checked)) .no-link{display:none}
+main:has(#roles:not(:checked)) .no-roles{display:block}
+@container not style(--roleCredit:0){.evidence{display:block}.no-link{display:none}}
+.ownership{gap:12px 22px}
+.ownership>.reduce{margin-left:0}
+.routing{order:3;width:100%;padding-top:10px;border-top:1px solid #d6e1f3}
+.ownership .empty,.ownership .disabled{display:none}
+@media(hover:none){.help::before{content:"Change the last “star” to “fish” to see who painted it."}}

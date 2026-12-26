@@ -35,6 +35,8 @@ from story import (
     object_ui,
     objects,
     reader,
+    role_ui,
+    roles,
     sampling,
     wordfont,
 )
@@ -131,7 +133,9 @@ def build(
     associations=False,
     updates=False,
     routed=False,
+    aligned=False,
 ):
+    routed = routed or aligned
     updates = updates or routed
     associations = associations or updates
     history = history or associations
@@ -147,7 +151,9 @@ def build(
         if classic
         else sampling.LONG_LIMIT
     )
-    if routed:
+    if aligned:
+        data = roles.load()
+    elif routed:
         data = experts.load()
     elif updates:
         data = objects.load()
@@ -194,7 +200,7 @@ def build(
     count = sum(count_values(x["values"]) for x in data["weights"].values())
     temps = "".join(
         f'<label><input type="radio" id="temp{i}" name="temperature" value="{temp}"'
-        + (" checked" if temp == 0.9 else "")
+        + (" checked" if temp == (0.6 if aligned else 0.9) else "")
         + f"><span>{temp or 'Off'}</span></label>"
         for i, temp in enumerate(sampling.TEMPERATURES)
     )
@@ -292,6 +298,15 @@ def build(
         object_ui.customize(fields)
         if routed:
             expert_ui.customize(fields)
+            if aligned:
+                role_ui.customize(fields)
+            else:
+                fields["STORIES_LINK"] = (
+                    '<a href="index.html">Stories</a><strong aria-current="page">Experts</strong>'
+                )
+                fields["SAMPLING_CSS"] += (
+                    "@media(max-width:390px){nav>*{padding-inline:5px}nav{font-size:12px}}"
+                )
         else:
             fields["STORIES_LINK"] = (
                 '<a href="index.html">Stories</a><strong aria-current="page">Objects</strong>'
@@ -317,7 +332,7 @@ def build(
     for key, value in fields.items():
         page = page.replace("{{" + key + "}}", str(value))
     if updates:
-        page = alternate.install(page, words)
+        page = alternate.install(page, words, role_ui.PRESETS if aligned else None)
     if "{{" in page:
         raise ValueError("Missing template value")
     dest.write_text(page)
@@ -345,8 +360,11 @@ if __name__ == "__main__":
         "--objects", action="store_true", help="Build the object memory experiment"
     )
     version.add_argument("--experts", action="store_true", help="Build the mixture of experts")
+    version.add_argument("--roles", action="store_true", help="Build the actor and place reader")
     args = parser.parse_args()
-    if args.objects:
+    if args.experts:
+        build(args.out or Path("experts.html"), routed=True)
+    elif args.objects:
         build(args.out or Path("objects.html"), updates=True)
     elif args.associations:
         build(args.out or Path("associations.html"), associations=True)
@@ -359,8 +377,9 @@ if __name__ == "__main__":
     elif args.sample:
         build(args.out or Path("sampling.html"))
     else:
-        build(args.out or Path("index.html"), routed=True)
-        if not (args.experts or args.out):
+        build(args.out or Path("index.html"), aligned=True)
+        if not (args.roles or args.out):
+            build(Path("experts.html"), routed=True)
             build(Path("objects.html"), updates=True)
             build(Path("associations.html"), associations=True)
             build(Path("memory.html"), history=True)

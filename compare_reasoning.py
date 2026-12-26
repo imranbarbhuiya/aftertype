@@ -199,6 +199,7 @@ def report(results):
 if __name__ == "__main__":
     import expert_stories
     import object_stories
+    import role_stories
 
     def compare(model):
         data = model.load()
@@ -214,3 +215,5 @@ if __name__ == "__main__":
     compare(object_stories)
     print("Experts")
     compare(expert_stories)
+    print("Roles")
+    compare(role_stories)
