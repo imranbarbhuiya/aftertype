@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; script-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Aftertype · Train a character GPT in CSS</title>
+<style>
+{{MODEL}}
+</style>
+<style>
+{{READER}}
+</style>
+<style>
+:root{--ink:#152749;--muted:#50698c;--blue:#244bea;--line:#cddcf2;--green:#007563;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:#edf2f9;color:var(--ink);font:16px/1.42 "Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+main{max-width:1000px;margin:auto;padding:30px 24px 48px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.13;letter-spacing:-1.35px}
+p{color:var(--muted)}
+a{color:var(--blue);text-decoration:none}
+a:hover{text-decoration:underline}
+button,select,summary,label{cursor:pointer;color:inherit;font:inherit}
+button,select{border:0;background:transparent;padding:0}
+:focus-visible,input[type=radio]:focus-visible+label{outline:3px solid #6383ff;outline-offset:2px;border-radius:6px}
+header,.brand,nav,.mark,.intro,.row,.tools,.switch,.controls,.metrics,.key,footer,.result-head{display:flex;align-items:center}
+header,.intro,.row,.controls,footer,.result-head{justify-content:space-between;gap:12px}
+header{margin:0 3px 32px}
+.brand{color:inherit;font-size:31px;font-weight:700;letter-spacing:-1.4px;gap:12px}
+.brand:hover{text-decoration:none}
+.mark{gap:3px;transform:skew(-12deg)}
+.mark i{width:9px;border-radius:2px;background:var(--blue);height:16px}
+.mark i:nth-child(2){height:26px}
+.mark i:last-child{height:34px}
+nav,.switch{background:#dce6f7;padding:4px;border-radius:11px;font-size:14px;font-weight:500}
+nav>*,.switch label{padding:7px 15px;border-radius:8px;color:var(--muted)}
+nav strong,.switch input:checked+label{background:white;color:var(--blue);font-weight:600;box-shadow:0 1px 4px #25365c24}
+.intro{margin:0 3px 20px}
+.intro p{margin-top:7px}
+.tools{gap:14px;font-size:14px;white-space:nowrap}
+.tools,.temperature{color:var(--muted);font-weight:500}
+.tools select,.temperature select{color:var(--ink);padding:4px 2px;font-weight:600}
+.tools button{border-left:1px solid #bacce7;padding:2px 0 2px 14px}
+.tools button:hover,summary:hover{color:var(--blue)}
+.lab{background:white;border:1px solid #b6caec;box-shadow:0 4px 0 #ccdafa;border-radius:21px;padding:24px 28px}
+.row,.result-head{font-size:14px;margin-bottom:10px}
+.row>label,.result-head>label:first-child{font-size:18px;font-weight:600;letter-spacing:-.4px}
+#corpus,#prompt,.preset{border:1px solid #abbfe4;background:#f9fbff;border-radius:10px;padding:0 14px;color:var(--ink)}
+.char-reader :is(#corpus,#prompt):invalid{border-color:#c95434}
+#corpus:focus,#prompt:focus{background:white;border-color:var(--blue);outline:2px solid #d2deff;outline-offset:0}
+.reader-corpus,.reader-prompt{--editor-height:46px}
+.char-reader:after{position:absolute;top:0;left:0;height:var(--editor-height);display:flex;align-items:center;color:var(--muted);font:14px/1.4 Arial,sans-serif;pointer-events:none}
+.reader-corpus:after{content:"Reading training text…"}
+.reader-prompt:after{content:"Reading prompt…"}
+.char-reader input{z-index:1}
+.controls{margin:17px 0 21px}
+.controls p{font-size:14px}
+.guide .custom,form:has(#corpus:user-valid) .guide .example{display:none}
+form:has(#corpus:user-valid) .guide .custom{display:inline}
+.switch{gap:2px;background:#eaf0fa;white-space:nowrap}
+.switch label{padding:8px 15px;text-align:center;min-width:46px}
+.switch label:hover{background:#dce6f7}
+.switch label:last-child{background:var(--blue);color:white;min-width:135px;font-weight:600}
+.switch label:last-child:hover{background:#173acc}
+.switch input:checked+label:last-child{background:var(--green);color:white;font-size:0}
+.switch input:checked+label:last-child:after{content:"✓ 32 steps";font-size:14px}
+input[type=radio]{position:absolute;width:1px;height:1px;clip-path:inset(50%);white-space:nowrap}
+@container style(--corpusReady:1) and (not style(--trained:var(--targetSteps))){
+ .guide>span,.guide .custom{display:none!important}
+ .guide:after{counter-reset:t var(--trained) g var(--targetSteps);content:"Training… Step " counter(t) " of " counter(g)}
+ .switch input:checked+label:last-child{background:var(--blue)}
+ .switch input:checked+label:last-child:after{content:"Training…"}
+}
+.metrics{gap:26px;border-block:1px solid var(--line);padding:20px 0;margin-bottom:20px}
+.metric{flex:1;min-width:0}
+.metric:first-child{max-width:34%;padding-right:26px;border-right:1px solid var(--line)}
+.metric h2{font-size:15px;font-weight:500;color:var(--muted);display:flex;justify-content:space-between;align-items:baseline;margin-bottom:9px}
+.metric strong{font-size:22px;color:var(--ink);letter-spacing:-.6px;line-height:1}
+@property --milli{syntax:"<integer>";inherits:true;initial-value:0}
+@counter-style decimals{system:numeric;symbols:"0" "1" "2" "3" "4" "5" "6" "7" "8" "9";pad:3 "0";suffix:""}
+.loss{--milli:calc(var(--loss)*1000)}
+.loss:before{counter-reset:whole round(down,var(--milli) / 1000,1) part mod(var(--milli),1000);content:counter(whole) "." counter(part,decimals)}
+.correct:before{counter-reset:score var(--correct) size var(--corpusLength);content:counter(score) " / " counter(size)}
+.chart{display:flex;gap:2px;height:54px;align-items:end;background:repeating-linear-gradient(to top,#e5ecfa 0 1px,transparent 1px 50%)}
+.chart i{flex:1;height:clamp(2px,calc(100% * var(--height) / max(1,var(--L0),var(--loss))),100%);border-radius:2px 2px 0 0;background:var(--blue);opacity:clamp(0,calc(1 + var(--trained) - var(--step)),1)}
+@counter-style letter{system:fixed 0;symbols:"" {{SYMBOLS}};suffix:""}
+.tape{display:flex;gap:3px 2px;flex-wrap:wrap;align-content:center;min-height:54px}
+.tape i{display:contents}
+.tape b{display:grid;place-items:center;color:#934329;background:#ffede5;border-bottom:2px solid #eaad95;border-radius:4px;width:calc((100% - 46px) / 24);height:25px;font:600 14px/1 ui-monospace,monospace}
+.tape b:before{counter-reset:letter var(--char);content:counter(letter,letter)}
+@container style(--char:27){.tape b:before{content:"·"}}
+@container style(--char:0){.tape b{display:none}}
+@container style(--hit:1){.tape b{background:#d5f5ed;color:#006956;border-color:#70c9b3}}
+.key{margin-top:7px;gap:13px;font-size:12px;color:var(--muted)}
+.chart+.key{justify-content:space-between}
+.key b{display:flex;align-items:center;gap:6px;font-weight:400}
+.key b:before{content:"";width:8px;height:8px;background:var(--green);border-radius:50%}
+.key b+b:before{background:#ce704d}
+.temperature{white-space:nowrap;font-size:14px;margin-left:auto}
+.result-head span{font-size:14px;font-weight:400;letter-spacing:0;color:var(--muted);margin-left:6px}
+.completion{min-height:86px;overflow-wrap:anywhere;white-space:break-spaces;font:clamp(27px,3.05vw,36px)/1.25 Georgia,"Times New Roman",serif;letter-spacing:-.8px;align-content:center;padding:14px 0}
+.completion .glyph{color:var(--blue)}
+.echo:before{counter-reset:{{ECHO_RESET}};content:{{ECHO}}}
+.glyph:before{counter-reset:chosen var(--winner);content:counter(chosen,letter)}
+.prompt-output .key{margin:0;font-size:13px;flex-wrap:wrap;gap:8px 14px}
+.prompt-output .key b:before{background:var(--ink)}
+.prompt-output .key b+b:before{background:var(--blue)}
+.preset,.preset-only,.error,.editing,form{display:none}
+form:has(#corpus:focus) .editing,form:has(#corpus:invalid) .error{display:block}
+form:has(#corpus:is(:invalid,:focus)) .guide,form:has(#corpus:invalid) .editing{display:none}
+.error,form:has(#prompt:invalid) .completion{color:#aa391a}
+@container not style(--corpusReady:1){
+ .metrics>*{visibility:hidden}.metrics{position:relative}
+ .metrics:before{content:"Waiting for training text";position:absolute;color:var(--muted);font-size:14px}
+ form:has(#corpus:invalid) .switch{opacity:.55;pointer-events:none}
+ .switch input:checked+label:last-child:after{content:"32 steps"}
+}
+@container not (style(--corpusReady:1) and style(--promptReady:1)){
+ .completion>*{display:none}
+ .completion{font:16px/1.4 "Helvetica Neue",Arial,sans-serif;color:var(--muted);letter-spacing:0}
+ .completion:before{content:"Waiting for text…"}
+ form:has(#prompt:focus) .completion:before{content:"Press Tab or click outside the prompt to generate."}
+ form:has(#prompt:invalid) .completion:before{content:"Use only letters, spaces, commas, periods, apostrophes and !"}
+}
+footer{margin:19px 4px;flex-wrap:wrap;color:var(--muted);font-size:13px}
+details{padding:14px 4px;border-top:1px solid var(--line)}
+summary{font-size:15px;font-weight:600;color:#204aa9}
+details p{margin:10px 0;font-size:15px;max-width:78ch}
+.compat{padding:26px 0}
+@property --test{syntax:"<number>";inherits:true;initial-value:0}
+main{--test:if(style(--on:1):exp(0);else:0);--on:1}
+@container style(--test:1){.compat{display:none}form{display:block}}
+@supports (-webkit-touch-callout:none) or (-webkit-nbsp-mode:space) or (not (field-sizing:content)){
+ .preset{display:block;width:100%;height:46px;font-size:16px}
+ .preset-only{display:inline}
+ .typed-only,.char-reader:after,.char-reader :is(#corpus,#prompt){display:none}
+ .char-reader{padding-top:0;--corpusPass0:0!important;--promptPass0:0!important}
+ {{PRESETS}}
+}
+@media(max-width:780px){
+ .controls{flex-wrap:wrap}.metrics{gap:14px}.metric:first-child{padding-right:14px}
+ .intro{align-items:start;flex-wrap:wrap}.switch{width:100%}.switch label{flex:1}
+ .tape b{width:calc((100% - 30px) / 16)}
+ .lab{padding:18px}main{padding:22px 16px}nav>*{padding:6px 10px}
+}
+@media(max-width:620px){
+ main{padding:17px 12px 32px}.lab{padding:16px 14px;border-radius:16px}
+ header{flex-wrap:wrap;gap:8px;margin-bottom:22px}.brand{font-size:25px}.mark{display:none}
+ .intro{gap:6px;margin-bottom:12px}.intro p{font-size:14px}
+ nav{font-size:12px}nav>*{padding:6px 8px}.tools{font-size:13px}
+ .row>label,.result-head>label:first-child{font-size:16px}.row>p,.temperature,.result-head span{font-size:12px}
+ .switch label{min-width:0;padding:8px 4px}.switch label:last-child{min-width:118px}
+ .controls{gap:10px;margin:10px 0 16px}.controls p{font-size:13px}
+ .metrics{display:block;padding:16px 0;margin-bottom:14px}
+ .metric:first-child{max-width:none;border:0;padding:0;margin-bottom:16px}
+ .metric strong{font-size:19px}.chart{height:35px}
+ .tape b{height:22px;font-size:13px}.tape{min-height:47px}
+ .completion{min-height:94px}.temperature{margin-left:0}.result-head{gap:4px}.result-head span{margin-left:2px}
+ footer{gap:6px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<a class="brand" href="index.html"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Aftertype</a>
+<nav aria-label="Aftertype"><a href="index.html">Stories</a><a href="train.html">Train</a><strong aria-current="page">GPT</strong><a href="https://github.com/imranbarbhuiya/aftertype" aria-label="Source code on GitHub">Source ↗︎</a></nav>
+</header>
+<p class="compat">This experiment needs CSS math, style queries and inline conditionals. Open it in a recent version of Chrome.</p>
+<form autocomplete="off">
+<input type="submit" disabled hidden>
+<div class="intro">
+<div><h1>Train a tiny GPT in CSS</h1>
+<p class="typed-only">Type a line, press Tab, then train from random weights.</p>
+<p class="preset-only">Choose a line to train on. To type your own, use desktop Chrome.</p></div>
+<div class="tools"><label>Seed <select id="seed">{{SEEDS}}</select></label><button type="reset">Reset</button></div>
+</div>
+<section class="lab">
+<div class="row"><label for="corpus">Training text</label><p class="typed-only">Up to 48 characters</p></div>
+{{CORPUS}}
+<div class="engine">
+{{START}}
+<div class="controls">
+<p class="guide"><span class="typed-only example">Try swapping red and blue after training.</span><span class="custom">Change the prompt to test the same weights.</span><span class="preset-only">Try the other kite story after training.</span></p>
+<p class="editing">Press Tab to read your text.</p><p class="error">Use 1–48 letters, spaces, commas, periods, apostrophes or !</p>
+<div class="switch" role="group" aria-label="Training steps">{{STEPS}}</div>
+</div>
+<div class="metrics">
+<div class="metric">
+<h2>Training loss <strong class="loss"></strong></h2>
+<div class="chart" aria-hidden="true">{{BARS}}</div>
+<div class="key"><span>Step 0</span><span>32</span></div>
+</div>
+<div class="metric">
+<h2>Characters predicted correctly <strong class="correct"></strong></h2>
+<div class="tape" aria-hidden="true">{{TAPE}}</div>
+<div class="key"><b>Correct</b><b>Missed</b><span>· Space</span></div>
+</div>
+</div>
+<div class="result-head"><label for="prompt">Prompt <span class="typed-only">Up to 8 characters</span></label></div>
+{{PROMPT}}
+<div class="readout">
+<div class="completion" aria-live="polite"><span class="echo"></span>{{GENERATION}}</div>
+<div class="key"><b>Prompt</b><b>24 generated characters</b><label class="temperature">Temperature <select id="temp"><option value="0">Off</option><option value="0.7">0.7</option><option value="1">1.0</option></select></label></div>
+</div>
+{{PROMPT_END}}
+{{END}}
+</div>
+{{CORPUS_END}}
+</section>
+<footer><span>1,080 parameters · 1 attention head · 8-character context</span><span>CSS only · No JavaScript or Wasm</span></footer>
+<details><summary>How does it learn?</summary>
+<p>Each character is a target. The model sees up to eight earlier characters and predicts the next one. The colored letters compare its best guesses against the training line, always using the real preceding text. Lower loss means the model gave the actual letters higher probability on average.</p>
+<p>CSS computes attention, the feed-forward layer and gradients for every weight. Each step uses Adam to update the model on the entire line. Pick a different step or edit the line to recompute from the same seed. CSS pauses every four steps so the browser can show intermediate guesses. A full run can take several seconds.</p>
+<p>Generation starts with your prompt, then feeds the model’s own choices back in. Temperature adds repeatable sampling. Try “We love cats! We love dogs! We love cats!” with “We love” as the prompt. Compare Off and 1.0.</p>
+<p>This is a memorization experiment. It has no pretrained language knowledge. Text is lowercased, and changing the prompt alone keeps the weights fixed. Nothing is sent to a server or saved by the model.</p>
+<p class="typed-only">Use English letters, spaces, commas, periods, apostrophes and exclamation marks. An invisible font measures three characters at a time when you leave the field. If the colored letters differ from your text, try Chrome at 100% zoom.</p>
+<p><a href="train.html">Try the name task</a> to see a model tested on examples it never trained on.</p>
+</details>
+</form>
+</main>
+</body>
+</html>
