@@ -4,9 +4,73 @@
 
 Aftertype runs trained language models in Chrome’s CSS engine. One text field supplies the prompt. CSS computes attention, next-token probabilities and a new draw for each generated word or period. Each demo is a single HTML file you can open offline. There’s no JavaScript, WebAssembly, inference server or separate download for the weights.
 
+## Who has the kite now?
+
+Open [Object memory](https://aftertype.parbez.me/) in desktop Chrome or download [index.html](index.html). The model runs locally with **258,812 parameters**.
+
+> Lily had a kite. Lily gave the kite to Mia. Mia gave the kite to Ben.
+
+The story continues for more than 32 tokens before asking *The kite was now with …*
+
+1. Choose **1 token** and set **Temperature** to **Off**. The owner row shows **Lily → Mia → Ben**. The first prediction is `Ben` at **96.5%**.
+2. Change the second `gave` to `showed` and press Tab. The row stops at **Mia**, now the top prediction at **99.0%**. The last 32 tokens are identical in both versions.
+3. Turn off **Track owners**. With either verb, the previous model’s top choice is `a`. You can also switch memory to **32** to remove those events from the input.
+
+These are next-token probabilities. The model can be confidently wrong, especially when the same noun refers to two different objects.
+
+### How the model updates a fact
+
+The [CSS compiler](story/object_css.py) adds a small key-value memory to [Associative memory](#who-had-the-kite). An object’s word ID is the key. Its latest inferred owner is the value.
+
+- **Write.** A 16-unit neural filter reads a moving window of ten tokens. When a person or object appears with the other present in that window, the filter decides whether to store the most recent pair. It learned from examples of transfers, non-transfers, negation and other mentions. CSS adds each token’s contribution to the current result and nine future ones.
+- **Replace.** A container style query selects the object’s register. On the next token, CSS replaces the owner and timestamp for that object alone. A write expires when any of its ten inputs leaves the memory window. The display can show the last three unexpired writes for the opening. Only the latest one affects prediction.
+- **Read.** A second 16-unit filter combines the recent phrase with the transformer output. It can raise the score of the owner of a mentioned object, or of the objects held by a mentioned person. CSS applies those adjustments before softmax on every step.
+
+The [word groups](story/objects.py) are hand-defined. They include 83 object words and 43 names or family terms. The trained weights decide when to write and read. Pronouns only work when an appropriate name and object are close enough. Two kites share a single slot. The memory resets when you edit the prompt.
+
+### Why fewer parameters than the two-million-parameter model?
+
+[Long stories](https://aftertype.parbez.me/long) used 2,122,232 parameters. Two tables of common two- and three-word endings accounted for **1,966,176** of them (92.6%). Every prediction used one 48-number row from each table. [Two blocks](#two-blocks-in-a-stylesheet) replaced those tables with shared computation and trained a new model from scratch. The training schedule and amount of training data changed too.
+
+| Model | Parameters | Held-out next-word or period accuracy |
+| --- | ---: | ---: |
+| Long stories | 2,122,232 | 42.195% |
+| Two blocks | 191,940 | 48.121% |
+| Story memory | 219,123 | 49.777% |
+| Associative memory | 246,505 | 49.789% |
+| Object memory | 258,812 | 49.781% |
+
+All five rows use the same 169,754 targets from 1,024 held-out TinyStories passages. The latest layer added 12,307 parameters and lost 12 correct predictions overall. Perplexity went from 7.8928 to 7.8938. Across the same 160 sampled stories, 59 repeated a three-token sequence, up from 58. The model still loses the plot.
+
+### Testing changes of owner
+
+A separate agent wrote [32 pairs of handoff prompts](compare_updates.py) and eight control pairs. The weights were frozen before scoring. The two versions of each test keep word counts and the latest 32 tokens fixed. A pair counts as correct only if the model’s highest-scoring token matches the intended answer in both versions.
+
+| Test | Associative memory | Object memory |
+| --- | ---: | ---: |
+| Predict the owner | 3/32 | 19/32 |
+| Predict the object | 15/32 | 18/32 |
+| All individual predictions | 18/64 | 37/64 |
+| Both versions correct | 5/32 | 16/32 |
+
+The model solved both versions of five of eight chains of transfers, but only two of eight pairs involving two objects. On controls where the correct answer stayed fixed, the top choice changed once in eight pairs and was correct in both versions of three. These hand-written tests measure a narrow skill. Some prompts also allow other reasonable continuations.
+
+In offline Chrome 159 with JavaScript disabled, 219 generated tokens matched Python across 51 settings. The maximum absolute error was below 0.000008 across 52,326 first-step probabilities and 22,860 attention weights.
+
+### What does tracking owners cost?
+
+I loaded each file locally on a shared Apple M3 Mac and edited the same prompt in Chrome 159. I used the [Associative memory opening](story/association_ui.py) with the final `Lily` changed to `Mia`. Both models generated 12 tokens at temperature 0.9 and seed 27164. Times start when I pressed Tab and show the median of three runs per model.
+
+| Model | Uncompressed HTML | First token | All 12 tokens |
+| --- | ---: | ---: | ---: |
+| Associative memory | 11.78 MB | 2.17 s | 3.78 s |
+| Object memory | 12.24 MB | 2.46 s | 4.29 s |
+
+The new layer added 0.46 MB and about half a second to this continuation. The default openings yield different lengths, so timing them directly would hide some of that cost.
+
 ## Who had the kite?
 
-Open [Associative memory](https://aftertype.parbez.me/) in desktop Chrome or download [index.html](index.html). Lily has a blue kite and Mia has a blue ball. Both facts are outside the model’s 32-token attention span when it reaches *Lily went to get her blue …*
+Open [Associative memory](https://aftertype.parbez.me/associations) in desktop Chrome or download [associations.html](associations.html). Lily has a blue kite and Mia has a blue ball. Both facts are outside the model’s 32-token attention span when it reaches *Lily went to get her blue …*
 
 1. Choose **1 token** and set **Temperature** to **Off**. With **Associations** on, `kite` leads at **97.2%**. The underline points to the mention 48 tokens back that raised its score.
 2. Turn **Associations** off. With the same prompt and attention weights, `ball` leads at **82.1%**. The model remembers both objects but has lost the order of the opening sentences.
@@ -245,7 +309,7 @@ In a separate local Chrome 159 run with page scripts and networking disabled, al
 
 The demo can still use substantial browser memory. Try **Next token** for a cheaper preview.
 
-**Hosting note.** The homepage, [Story memory](https://aftertype.parbez.me/memory), [Two blocks](https://aftertype.parbez.me/deep), [Sampling](https://aftertype.parbez.me/sampling) and [Long stories](https://aftertype.parbez.me/long) allow HTTP compression. On Cloudflare, a configuration rule disables Real User Monitoring for the exact hostname `aftertype.parbez.me` so the edge does not inject an analytics script. If you host a copy with automatic analytics, disable injection for your hostname or keep `no-transform` on these pages too. The [earlier demos](_headers) still use `no-transform`.
+**Hosting note.** The homepage, [Associative memory](https://aftertype.parbez.me/associations), [Story memory](https://aftertype.parbez.me/memory), [Two blocks](https://aftertype.parbez.me/deep), [Sampling](https://aftertype.parbez.me/sampling) and [Long stories](https://aftertype.parbez.me/long) allow HTTP compression. On Cloudflare, a configuration rule disables Real User Monitoring for the exact hostname `aftertype.parbez.me` so the edge does not inject an analytics script. If you host a copy with automatic analytics, disable injection for your hostname or keep `no-transform` on these pages too. The [earlier demos](_headers) still use `no-transform`.
 
 ### Two-sentence version
 
@@ -386,6 +450,21 @@ This is a word completer. It can invent spellings and has no sentence context. T
 
 Python is only used for training, compilation and reference checks. Run these commands from the repository root with uv installed. The supplied checkpoints are sufficient to build the model demos. The [archive](attempts.html) and [original prototype](first.html) are static files.
 
+### Object memory
+
+```sh
+uv run --python 3.13 build_stories.py --objects
+uv run --python 3.13 memory_stories.py --objects --evaluate
+uv run --python 3.13 compare_updates.py
+uv run --python 3.13 compare_memory.py --model objects --stories
+uv run --python 3.13 test_objects.py
+uv run --python 3.13 verify_stories.py --objects
+```
+
+Open `check-objects.html` in Chrome. To replay a prompt, use `uv run --python 3.13 memory_stories.py --objects "Your opening"`. Replace `--objects` with `--associations` to disable the new layer.
+
+Run `uv run --python 3.13 train_objects.py` to retrain only the [new filters](story/objects.json), then rebuild. The [NumPy trainer](train_objects.py) learns when to write from 305,042 labeled windows in [32,768 randomized stories](story/handoffs.py). The reader trains against the frozen base model’s next-token probabilities on those stories and 341,737 positions from 2,048 TinyStories training passages. It skips positions where there is no matching memory to read. The trainer and evaluator accept `--corpus` for a local copy of the pinned sample.
+
 ### Associative memory
 
 ```sh
@@ -442,7 +521,7 @@ uv run --python 3.13 verify_stories.py --sample
 uv run --python 3.13 verify_stories.py
 ```
 
-The build writes `index.html`, `memory.html`, `deep.html`, `sampling.html`, `stories.html` and `long.html`. To replay a run, use the seed shown on the page and the same prompt, temperature, length and repeat setting. Add `--rank 1`, `--rank 2` or `--rank 3` for a forced first choice. The CLI assumes all heads are active and prints vocabulary words in lowercase.
+The build writes `index.html`, `associations.html`, `memory.html`, `deep.html`, `sampling.html`, `stories.html` and `long.html`. To replay a run, use the seed shown on the page and the same prompt, temperature, length and repeat setting. Add `--rank 1`, `--rank 2` or `--rank 3` for a forced first choice. The CLI assumes all heads are active and prints vocabulary words in lowercase.
 
 Open `check-sampling.html` in Chrome for 62 green checks of the eight-token sampler, or `check-stories.html` for 60 checks of the earlier two-sentence version. They cover all eight decoded IDs, the first-step distribution, the top three choices and each step’s winner and attention values.
 

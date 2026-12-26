@@ -15,6 +15,7 @@ import checkpoint
 import deep_stories
 import long_stories
 import memory_stories
+import object_stories
 import stories
 from story import (
     CONTEXT,
@@ -27,6 +28,7 @@ from story import (
     memory,
     memory_css,
     memory_ui,
+    object_ui,
 )
 from story.sampling import LONG_LIMIT, PENALTY
 from verify_sentences import checks
@@ -89,7 +91,10 @@ def attention_fields(params, ids, trace):
     return fields
 
 
-def generate(path, sample=False, extended=False, deep=False, history=False, associations=False):
+def generate(
+    path, sample=False, extended=False, deep=False, history=False, associations=False, updates=False
+):
+    associations = associations or updates
     history = history or associations
     # Reuse the page's font, selectors, native input and measurement wrappers.
     # Match several fields with the same specificity as the original ID.
@@ -103,10 +108,17 @@ def generate(path, sample=False, extended=False, deep=False, history=False, asso
             ("The cat, Xyzzy. Tim saw", 42, 0.9, True, 1),
         )
         if associations:
-            reference, filename = association_stories, "index.html"
+            reference, filename = association_stories, "associations.html"
             samples = (
                 (association_ui.OPENING, depth.DEFAULT_SEED, 0.9, True, 2),
                 (association_ui.OPENING.replace("Lily went", "Mia went"), 42, 0.6, True, 1),
+                *samples[2:],
+            )
+        if updates:
+            reference, filename = object_stories, "index.html"
+            samples = (
+                (object_ui.OPENING, depth.DEFAULT_SEED, 0.9, True, 2),
+                (object_ui.OPENING.replace("Mia gave", "Mia showed"), 42, 0.6, True, 1),
                 *samples[2:],
             )
     elif deep:
@@ -181,6 +193,8 @@ def generate(path, sample=False, extended=False, deep=False, history=False, asso
         enable += '<input type="checkbox" id="names" hidden checked>'
     if associations:
         enable += '<input type="checkbox" id="associations" hidden checked>'
+    if updates:
+        enable += '<input type="checkbox" id="updates" hidden checked>'
     html = f"""{head}
 <style>
 @property --ok {{syntax:"<integer>"; inherits:true; initial-value:0}}
@@ -208,10 +222,13 @@ if __name__ == "__main__":
     )
     version.add_argument("--memory", action="store_true", help="Check the 128-token memory model")
     version.add_argument("--associations", action="store_true", help="Check associative memory")
+    version.add_argument("--objects", action="store_true", help="Check ownership changes")
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
     label = (
-        "associations"
+        "objects"
+        if args.objects
+        else "associations"
         if args.associations
         else "memory"
         if args.memory
@@ -230,4 +247,5 @@ if __name__ == "__main__":
         args.deep,
         args.memory,
         args.associations,
+        args.objects,
     )
