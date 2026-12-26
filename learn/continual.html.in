@@ -141,7 +141,7 @@ main{--test:{{TEST}};--on:1}
  .recall,.try{margin-top:16px;padding-top:13px}.example{grid-template-columns:1fr;gap:2px;padding:9px 0}
  .reference{font-size:13px}.titles{display:none}
  .reader-prompt{padding-top:46px}.reader-prompt #prompt{width:100%}.prompt-output{padding:12px 0 0}
- {{PRESET_MOBILE}}
+{{PRESET_MOBILE}}
  footer{gap:5px}
 }
 @media(max-width:460px){

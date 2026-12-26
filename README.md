@@ -833,9 +833,10 @@ uv run --python 3.13 build_continual.py --webkit
 uv run --python 3.13 test_continual.py
 uv run --python 3.13 compare_continual.py
 node verify_continual.cjs
+node verify_webkit_stories.cjs
 ```
 
-The [browser test](verify_continual.cjs) needs Chrome and Playwright. It checks the weights handed from one lesson to the next, automatic and custom prompts, practice on and off, rollover after a fourth line, resize and reset. It also forces preset mode and runs the standalone WebKit trainer in Chrome. These tests cover both CSS implementations. Testing in Safari separately is still necessary. The test driver reads computed styles from outside the page with page scripts and networking disabled.
+The [browser test](verify_continual.cjs) needs Chrome and Playwright. It checks the weights handed from one lesson to the next, automatic and custom prompts, practice on and off, rollover after a fourth line, resize and reset. It also forces preset mode and runs the standalone WebKit trainer in Chrome. These tests cover both CSS implementations. The [Stories input test](verify_webkit_stories.cjs) exercises presets, six-word input, validation and the 128-token limit by enabling the WebKit CSS branch in Chrome. Testing in Safari separately is still necessary. The test driver reads computed styles from outside the page with page scripts and networking disabled.
 
 ### Online learning
 

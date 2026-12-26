@@ -86,7 +86,7 @@ def input_mode(webkit):
     styles = (LEARN / "continual_presets.css").read_text()
     return lines, prefixes, {
         "INPUT_CSS": styles.strip().replace("{{MENUS}}", presets + choices),
-        "PRESET_MOBILE": "@supports (-webkit-touch-callout:none) or (-webkit-nbsp-mode:space) "
+        "PRESET_MOBILE": " @supports (-webkit-touch-callout:none) or (-webkit-nbsp-mode:space) "
         "or (not (field-sizing:content)){.reader-prompt{padding-top:0}}",
         "TEST": "if(style(--on:1):sin(90deg);else:0)",
         "REQUIRES": "",
