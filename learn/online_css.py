@@ -11,6 +11,7 @@ from learn.online_model import (
     WIDTH,
     D,
 )
+from learn.registers import timelines
 from network_css import prop
 
 V = len(ALPHABET)
@@ -86,20 +87,14 @@ def update():
 
 
 def memory(sheet):
-    # Each zero-height marker drives one timeline, mapping its vertical
-    # position back into a number on an ancestor. No scroll action is required.
-    names, animations, markers = [], [], []
     init, lock, read, write, move = [], [], [], [], []
     proposals, held = [], []
+    fields = []
     for key, zero, extent, next_value in update():
+        fields.append((key, extent))
         shadow, cell = "draft" + key, "saved" + key
         for name in (key, shadow, cell):
             sheet.typed[name] = "number"
-        names.append("--t" + key)
-        animations.append(f"read{key} 1s linear both")
-        sheet.rules.append(
-            f"@keyframes read{key}{{from{{--{key}:-{extent}}}to{{--{key}:{extent}}}}}"
-        )
         init.append(f"--{cell}:{zero};")
         read.append(
             f"--{shadow}:if(style(--cueAllow:1):{next_value};else:{prop(key)});"
@@ -109,20 +104,7 @@ def memory(sheet):
         lock.append(f"--{cell}:-20;")
         write.append(f"--{shadow}:-21;")
         move.append(f"--{cell}:{prop(shadow)};")
-        markers.append(
-            f'<i style="top:calc({524288 // extent}px * ({extent} - {prop(cell)}));view-timeline:--t{key} block"></i>'
-        )
-    timelines = ",".join(names)
-    sheet.rules.extend(
-        [
-            f".scope{{timeline-scope:{timelines}}}",
-            f".memory{{animation:{','.join(animations)};animation-timeline:{timelines}}}",
-            ".markers{position:absolute;top:0;left:0;width:1px;height:1px;overflow:clip;pointer-events:none;opacity:0}",
-            ".track{position:absolute;top:0;left:0;width:1px;height:1048576px;overflow:hidden;overflow-anchor:none}",
-            ".track i{position:absolute;width:1px;height:0}",
-            ".track:after{display:block;content:'';height:1048592px}",
-        ]
-    )
+    markers = timelines(sheet, fields)
     # A radio change creates a short write pulse. Outside that pulse the
     # committed coordinates are held while new inputs change the proposal.
     # Freeze the proposal during the pulse, so feedback cannot update twice.
@@ -151,11 +133,7 @@ def memory(sheet):
     sheet.rule(".stored", move + ["transition:none;"])
     sheet.rules.append("}")
     sheet.rule("form:has(#empty:checked) .stored", init + ["transition:none;"])
-    return (
-        '<div class="proposal"><div class="stored"><div class="markers" aria-hidden="true"><div class="track">'
-        + "".join(markers)
-        + "</div></div></div></div>"
-    )
+    return '<div class="proposal"><div class="stored">' + markers + "</div></div>"
 
 
 def compile_css():

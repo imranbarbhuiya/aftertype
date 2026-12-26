@@ -186,15 +186,17 @@ def batch(sheet):
     return graph
 
 
-def adam(sheet, parameters=PARAMETERS):
+def adam(sheet, parameters=PARAMETERS, *, beta1=0.9):
     """Write into fresh properties, then commit the entire vector on a child."""
     updates, commit = [], []
+    decay = f"{beta1:.12g}".removeprefix("0")
+    gain = f"{(1 - beta1) * 1e6:.12g}"
     for i in range(parameters):
         w, m, v, g = [f"var(--{key}{i})" for key in "wmvg"]
         # Keep small second moments away from zero when WebKit serializes
         # computed values. Scale the first moment and epsilon by 10^6 and
         # the second by 10^12. The factors cancel in the update.
-        sheet.put(updates, f"calc(.9*{m} + 100000*{g})", f"nm{i}", shared=True)
+        sheet.put(updates, f"calc({decay}*{m} + {gain}*{g})", f"nm{i}", shared=True)
         sheet.put(
             updates, f"calc(.999*{v} + 1000000000*{g}*{g})", f"nv{i}", shared=True
         )

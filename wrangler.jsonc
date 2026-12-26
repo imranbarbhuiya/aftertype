@@ -7,10 +7,10 @@
     { "pattern": "aftertype.parbez.me", "custom_domain": true }
   ],
   "build": {
-    "command": "mkdir -p dist && cp index.html train.html char.html online.html events.html roles.html experts.html lite.html objects.html associations.html memory.html deep.html sampling.html long.html attempts.html first.html words.html tap.html sentences.html stories.html _headers dist/"
+    "command": "mkdir -p dist/public && cp index.html continual.html attempts.html lite.html train.html char.html online.html long.html sentences.html words.html first.html _headers dist/public/"
   },
   "assets": {
-    "directory": "./dist",
+    "directory": "./dist/public",
     "html_handling": "auto-trailing-slash"
   }
 }
