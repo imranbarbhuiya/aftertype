@@ -1,0 +1,10 @@
+@supports (-webkit-touch-callout:none) or (-webkit-nbsp-mode:space) or (not (field-sizing:content)){
+ .control{--compact:1;--limit:16}
+ .typed,.char-reader :is(#corpus,#prompt){display:none}
+ .only-menu{display:inline}.menu{display:block;width:calc(100% - 178px);height:48px;font-size:16px}
+ .char-reader{padding-top:0;--corpusPass0:0!important;--promptPass0:0!important}
+ .reader-prompt{min-height:0}.prompt-output{padding:12px 0 0}#prompt-menu{width:100%}
+ .run{top:-48px}
+ .custom-link{display:inline-block;font-weight:600;margin-top:5px}
+ {{MENUS}}
+}

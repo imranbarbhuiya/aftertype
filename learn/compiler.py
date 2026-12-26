@@ -16,8 +16,26 @@ SEEDS = (11, 0, 1, 2, 3)
 PARAMETERS = int(OFFSETS[-1])
 
 
-def select(name, choices):
-    """Pick one expression by numeric token ID, without a dynamic variable name."""
+def indicator(name, i):
+    return f"(1 - sign(abs({prop(name)} - {i})))"
+
+
+def select(name, choices, *, arithmetic=False):
+    """Select by ID, using one-hot arithmetic on engines without CSS if()."""
+    if arithmetic:
+        # Token and length IDs run from 0 to the last choice. Target logits
+        # start at 1, with padding (0) taking the same fallback as in if().
+        assert [i for i, _ in choices] == list(range(choices[0][0], choices[-1][0] + 1))
+        assert choices[0][0] in (0, 1)
+        terms = []
+        for i, value in choices:
+            if value == "0":
+                continue
+            mask = indicator(name, i)
+            if i == choices[-1][0] and choices[0][0] == 1:
+                mask = f"({indicator(name, 0)} + {mask})"
+            terms.append(f"{mask}*{value}")
+        return "calc(" + " + ".join(terms) + ")" if terms else "0"
     *arms, (_, fallback) = choices
     cases = "".join(f"style(--{name}:{i}):{value};" for i, value in arms)
     return f"if({cases}else:{fallback})"
@@ -63,9 +81,14 @@ class Graph:
         self.forward = []
         self.backward = []
         self.inputs = defaultdict(list)
+        self.derivatives = {}
 
     def value(self, expr, name=None):
-        return self.sheet.put(self.forward, expr, name)
+        key = self.sheet.put(self.forward, expr, name)
+        # Emit an activation's derivative under the same optional line
+        # condition as the activation, even though we sum its uses later.
+        self.derivatives[key] = self.backward
+        return key
 
     @staticmethod
     def grad(x):
@@ -99,7 +122,7 @@ class Graph:
         probs = [self.value(f"calc({prop(t)} / {prop(denom)})") for t in terms]
         return probs, peak, denom
 
-    def winner(self, logits, name):
+    def winner(self, logits, name, *, dest=None):
         # Resolve ties in token order, before the display softmax can round
         # two close probabilities to the same value.
         # Compare computed numbers directly. In WebKit a style query
@@ -110,7 +133,11 @@ class Graph:
             for i, p in enumerate(logits)
         )
         return self.sheet.put(
-            self.forward, f"min({candidates})", name, kind="integer", shared=True
+            self.forward if dest is None else dest,
+            f"min({candidates})",
+            name,
+            kind="integer",
+            shared=True,
         )
 
     def attention(self, scores):
@@ -138,7 +165,9 @@ class Graph:
         # gradient definition, including every trainable embedding and matrix.
         for x, terms in self.inputs.items():
             self.sheet.put(
-                self.backward, "calc(" + " + ".join(terms) + ")", self.grad(x)
+                self.derivatives.get(x, self.backward),
+                "calc(" + " + ".join(terms) + ")",
+                self.grad(x),
             )
         assert all(f"w{i}" in self.inputs for i in range(parameters))
 
@@ -186,11 +215,14 @@ def batch(sheet):
     return graph
 
 
-def adam(sheet, parameters=PARAMETERS, *, beta1=0.9):
+def adam(sheet, parameters=PARAMETERS, *, beta1=0.9, gradient_scale=1):
     """Write into fresh properties, then commit the entire vector on a child."""
     updates, commit = [], []
     decay = f"{beta1:.12g}".removeprefix("0")
-    gain = f"{(1 - beta1) * 1e6:.12g}"
+    # Undo any scaling used during backpropagation before accumulating the
+    # first and second moments, which depend on g and g² respectively.
+    gain = f"{(1 - beta1) * 1e6 / gradient_scale:.12g}"
+    square_gain = f"{1e9 / gradient_scale**2:.12g}"
     for i in range(parameters):
         w, m, v, g = [f"var(--{key}{i})" for key in "wmvg"]
         # Keep small second moments away from zero when WebKit serializes
@@ -198,7 +230,7 @@ def adam(sheet, parameters=PARAMETERS, *, beta1=0.9):
         # the second by 10^12. The factors cancel in the update.
         sheet.put(updates, f"calc({decay}*{m} + {gain}*{g})", f"nm{i}", shared=True)
         sheet.put(
-            updates, f"calc(.999*{v} + 1000000000*{g}*{g})", f"nv{i}", shared=True
+            updates, f"calc(.999*{v} + {square_gain}*{g}*{g})", f"nv{i}", shared=True
         )
         step = f"var(--rate)*var(--nm{i}) / var(--b1) / (sqrt(var(--nv{i}) / var(--b2)) + .01)"
         sheet.put(updates, f"calc({w} - {step})", f"nw{i}", shared=True)

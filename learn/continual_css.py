@@ -88,8 +88,14 @@ def state(sheet):
     sheet.rule(".model", inputs)
 
 
-def train(sheet):
-    data = [f"--rate:if(style(--lessons:0):{FIRST_RATE};else:{RATE});"]
+def train(sheet, *, webkit=False):
+    if webkit:
+        start = f"{FIRST_RATE:.12g}".removeprefix("0")
+        delta = f"{RATE - FIRST_RATE:.12g}".removeprefix("0")
+        rate = f"calc({start} + {delta}*sign(var(--lessons)))"
+    else:
+        rate = f"if(style(--lessons:0):{FIRST_RATE};else:{RATE})"
+    data = [f"--rate:{rate};"]
     for i in range(char.N):
         source = (
             f"var(--corpus{i})"
@@ -123,15 +129,23 @@ def train(sheet):
         f".f{COMPACT_STEPS - 1}>.commit{STEPS}{{--go:0;--trained:{COMPACT_STEPS};--finished:1}}"
         "}"
     )
-    graph = char.batch(sheet, line_size=LINE, skip_first=True)
-    updates, commit = adam(sheet, char.PARAMETERS, beta1=BETA1)
+    graph = char.batch(sheet, line_size=LINE, skip_first=True, webkit=webkit)
+    updates, commit = adam(
+        sheet, char.PARAMETERS, beta1=BETA1, gradient_scale=graph.gradient_scale
+    )
     sheet.rule(f".back{STEPS}", graph.forward + graph.backward + updates)
+    # A replay slot starts with a nonzero character exactly when it is in
+    # the batch. Otherwise its non-inherited temporaries default to zero.
+    for offset, (forward, backward) in graph.replay.items():
+        sheet.rules.append(f"@container not style(--c{offset}:0){{")
+        sheet.rule(f".back{STEPS}", forward + backward)
+        sheet.rules.append("}")
     sheet.rule(f".commit{STEPS}", commit)
     sheet.rules.append("}}")
 
 
-def inference(sheet):
-    char.generator(sheet)
+def inference(sheet, *, webkit=False):
+    char.generator(sheet, webkit=webkit)
     # The three automatic probes seed the generator with only the first
     # word. No suffix from the history enters a generated context.
     for row in range(3):
@@ -157,14 +171,14 @@ def inference(sheet):
         for length in range(char.C + 1):
             j = i + length - char.C
             choices.append((length, f"var(--prompt{j})" if j >= 0 else "0"))
-        context.append(f"--in{i}:{select('promptLength', choices)};")
+        context.append(f"--in{i}:{select('promptLength', choices, arithmetic=webkit)};")
     sheet.rule(".readout", context)
 
 
-def compile_css():
+def compile_css(*, webkit=False):
     sheet = Sheet()
     state(sheet)
     markers = register(sheet)
-    train(sheet)
-    inference(sheet)
+    train(sheet, webkit=webkit)
+    inference(sheet, webkit=webkit)
     return sheet.render(), markers

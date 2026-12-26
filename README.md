@@ -1,6 +1,6 @@
 # Aftertype
 
-**[Stories](https://aftertype.parbez.me/) · [Train a GPT](https://aftertype.parbez.me/continual) · [Lite](https://aftertype.parbez.me/lite) · [Attempts](https://aftertype.parbez.me/attempts)**
+**[Stories](https://aftertype.parbez.me/) · [Train a GPT](https://aftertype.parbez.me/continual) · [Train in Safari](https://aftertype.parbez.me/webkit) · [Lite](https://aftertype.parbez.me/lite) · [Attempts](https://aftertype.parbez.me/attempts)**
 
 Aftertype runs trained language models in the browser’s CSS engine. In desktop Chrome, type an opening in the text field and press Tab. CSS computes attention, next-token probabilities and a new draw for each generated word or period. Each demo is a single HTML file you can open offline. There’s no JavaScript, WebAssembly, inference server or separate download for the weights.
 
@@ -19,13 +19,23 @@ On the homepage, choose **Train** to open [Continual learning](https://aftertype
 3. Look at **Recall**. The model gets the first word of each line, up to eight characters. It generates the blue text one character at a time. Try your own prefix in the separate prompt field.
 4. Reset, turn practice off and repeat. On the second lesson in Chrome, “The” now produced “The cat is gray.” The model kept its weights but lost the kite.
 
-These are selected examples. Try other lines of 2–16 characters with different first words. Use a period or exclamation mark to end each sentence. Two lines with the same prompt always get the same greedy completion. The display stops at the first generated period or exclamation mark, or after 16 generated characters. The model has no learned stop token. Safari uses preset menus.
+These are selected examples. Try other lines of 2–16 characters with different first words. Use a period or exclamation mark to end each sentence. Two lines with the same prompt always get the same greedy completion. The display stops at the first generated period or exclamation mark, or after 16 generated characters. The model has no learned stop token.
+
+### Training on Safari and iPhone
+
+Open [Train in Safari](https://aftertype.parbez.me/webkit) or save [webkit.html](webkit.html) for offline use. Use an underscore for each space in both fields. Try `The_kite_is_red.`, `My_cat_is_gray.` and `A_star_is_gold.` in order. The model sees spaces. Tap **Train** after each edit. To generate from a prefix, type it under **Try a prompt** and leave the field.
+
+The homepage and Attempts use CSS feature checks to choose the **Train** link. Each browser downloads one standalone trainer. The original [Continual learning](https://aftertype.parbez.me/continual) link still offers presets in compatible Safari versions and a link to the typing version. Switching pages starts a fresh model.
+
+The [WebKit reader](learn/char_input.py) resolves each width on a parent element before saving the three character IDs. This avoids losing earlier measurements when the field resizes. A larger invisible font keeps an empty group from rounding to the letter `a`. The [compiler](learn/continual_css.py) uses arithmetic to select values on engines without CSS `if()`, skips the computation for absent replay lines and scales gradients by 10,000 to keep small values from rounding through zero. Adam cancels that scale before updating the weights.
 
 In [offline Chrome 159](verify_continual.cjs) with scripts disabled, all 1,080 weights at the start of each later lesson matched the preceding saved values. Across ten lessons the largest absolute difference from a NumPy run starting at the browser’s previous weights was under 0.0008. All 736 generated character IDs checked against the browser’s saved weights agreed with NumPy, including characters past the first punctuation mark.
 
+In macOS WebKit 27.2 with page scripts disabled, the typing version completed the three examples. All 160 checked character IDs matched the reference using the browser’s saved weights. The largest per-lesson weight difference rounded to 0.00068. This was a WebKit framework test on a Mac. Physical iPhone performance may differ.
+
 ### What carries over?
 
-The [CSS trainer](learn/continual_css.py) reuses the character GPT’s attention, feed-forward layer, backpropagation and Adam updates. Each line has an independent eight-character context. Its first character supplies context and every later character is a target. Each lesson runs 24 steps in desktop Chrome or 16 in preset mode. Adam’s moments restart. The learning rate is 0.05 for the first lesson and 0.055 thereafter, with β₁ = 0.6 and β₂ = 0.999.
+The [CSS trainer](learn/continual_css.py) reuses the character GPT’s attention, feed-forward layer, backpropagation and Adam updates. Each line has an independent eight-character context. Its first character supplies context and every later character is a target. Each lesson runs 24 steps in the desktop trainer or 16 in the Safari trainer and preset mode. Adam’s moments restart. The learning rate is 0.05 for the first lesson and 0.055 thereafter, with β₁ = 0.6 and β₂ = 0.999.
 
 A bank of [CSS view timelines](learn/registers.py) passes the last step’s weights back to the start of the next run. The final step moves invisible markers and acknowledges the selected Train button in the same layout. That acknowledgment stops the updates. Delayed transitions hold the positions between lessons. The colored strip shows the current weights. Reset or reload clears the state.
 
@@ -275,9 +285,9 @@ With JavaScript and networking disabled, Chrome passed all 56 [compiled checks](
 
 On a compatible iPhone, open [Stories](https://aftertype.parbez.me/) and tap **Mia** or **Ben**. The downloadable versions have different pairs of buttons. [Story events](events.html) uses **Timmy** and **Ben**, [Story roles](roles.html) uses **Star** and **Fish**, and [Mixture of experts](experts.html) uses **Gave** and **Showed**. These buttons supply the opening tokens. The same full model calculates the next word on the phone. It starts with one prediction so you can check the answer quickly. Choose a sentence length to continue.
 
-Choose **Custom** to enter up to six words, one per box, then tap **Generate**. Empty boxes are skipped. A period takes one box and words outside the vocabulary appear as `?`. Longer prompts work in desktop Chrome.
+Choose **Custom** to enter up to six words, one per box, then tap **Generate**. Empty boxes are skipped. A period takes one box and words outside the vocabulary appear as `?`. Choose **Long** for one field with up to 128 tokens on the homepage. Use commas in place of spaces, for example `Lily,had,a,blue,ball.,One,day,she,went,to,the,park,and,lost,her`. The model keeps the most recent 128 words and periods. Desktop Chrome accepts ordinary spaces.
 
-Why separate boxes? In iOS 27.3 Simulator Safari, the blank font measured `now with` as the sum of two individual widths. The desktop reader expects the pair to encode a single number. The simulator also dropped earlier measurements as it stepped through the prompt. The [alternate reader](story/alternate.py) gives each word its own CSS size container so it needs neither cross-space shaping nor timed captures. Stories and the downloadable [Story events](events.html), [Story roles](roles.html), [Mixture of experts](experts.html) and [Object memory](objects.html) use this reader. Older experiments can still stall on the same input.
+Why boxes or commas? In iOS 27.3 Simulator Safari, the blank font measured `now with` as the sum of two individual widths. The desktop reader expects the pair to encode a single number. The simulator also dropped earlier measurements as it stepped through the prompt. The [Long reader](story/reader.py) resolves both IDs on a parent element and uses commas to keep the words in one shaping run. The [alternate reader](story/alternate.py) gives each word its own CSS size container so it needs neither cross-space shaping nor timed captures. Stories and the downloadable [Story events](events.html), [Story roles](roles.html), [Mixture of experts](experts.html) and [Object memory](objects.html) use this reader. Older experiments can still stall on the same input.
 
 If the full page is too heavy or the browser lacks required CSS features, open [Lite](https://aftertype.parbez.me/lite) directly. Its [compiler](build_lite.py) caches the final 64-number representation and memory adjustments for each of six prompts. The stylesheet runs the trained output layer, computes scores for all 1,023 words and the period, and uses grid order to show the top three. Lite only predicts one token and has no free typing.
 
@@ -819,12 +829,13 @@ Python is only used for training, compilation and reference checks. Run these co
 
 ```sh
 uv run --python 3.13 build_continual.py
+uv run --python 3.13 build_continual.py --webkit
 uv run --python 3.13 test_continual.py
 uv run --python 3.13 compare_continual.py
 node verify_continual.cjs
 ```
 
-The [browser test](verify_continual.cjs) needs Chrome and Playwright. It checks the weights handed from one lesson to the next, automatic and custom prompts, practice on and off, rollover after a fourth line, resize and reset. It also forces preset mode in Chrome. The test driver reads computed styles from outside the page with page scripts and networking disabled.
+The [browser test](verify_continual.cjs) needs Chrome and Playwright. It checks the weights handed from one lesson to the next, automatic and custom prompts, practice on and off, rollover after a fourth line, resize and reset. It also forces preset mode and runs the standalone WebKit trainer in Chrome. These tests cover both CSS implementations. Testing in Safari separately is still necessary. The test driver reads computed styles from outside the page with page scripts and networking disabled.
 
 ### Online learning
 

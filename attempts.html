@@ -21,6 +21,10 @@ header,.heading,footer{justify-content:space-between;flex-wrap:wrap;gap:12px;mar
 nav{background:#dce6f7;border-radius:11px;padding:4px;font-size:14px;font-weight:500}
 nav>*{padding:7px 13px;border-radius:8px;color:var(--muted)}
 nav a:hover,footer a:hover{text-decoration:underline}
+nav .webkit-train{display:none}
+@supports ((-webkit-touch-callout:none) or (-webkit-nbsp-mode:space)) and (field-sizing:content) and (timeline-scope:--t){
+ nav .train{display:none}nav .webkit-train{display:block}
+}
 nav strong{color:var(--blue);background:#fff;box-shadow:0 1px 4px #25365c24;font-weight:600}
 .heading{margin:34px 3px 22px}
 h1,h2,p,ul{margin:0}
@@ -60,7 +64,7 @@ footer{margin-top:24px;color:var(--muted);font-size:14px}
 <main>
 <header>
 <a class="brand" href="index.html"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Aftertype</a>
-<nav aria-label="Aftertype"><a href="index.html">Stories</a><a href="continual.html">Train</a><strong aria-current="page">Attempts</strong><a href="https://github.com/imranbarbhuiya/aftertype" aria-label="Source code on GitHub">Source ↗︎</a></nav>
+<nav aria-label="Aftertype"><a href="index.html">Stories</a><a class="train" href="continual.html">Train</a><a class="webkit-train" href="webkit.html">Train</a><strong aria-current="page">Attempts</strong><a href="https://github.com/imranbarbhuiya/aftertype" aria-label="Source code on GitHub">Source ↗︎</a></nav>
 </header>
 <div class="heading">
 <h1>Earlier attempts</h1>

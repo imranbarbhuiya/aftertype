@@ -10,7 +10,7 @@ START = ("Once", "upon", "a", "time", "there", "was")
 TOUCH = "(-webkit-touch-callout:none) or (-webkit-nbsp-mode:space)"
 
 
-def presets(words, examples=None):
+def presets(words, examples=None, *, long_input=False):
     """Only supply input IDs. The same network computes every continuation."""
     ids = {word: i for i, word in enumerate(words)}
     ids["."] = PERIOD
@@ -26,8 +26,9 @@ def presets(words, examples=None):
         for i, (a, b) in enumerate(zip(tokens, other, strict=True), start)
         if a != b
     )
+    preset = ":has(:is(#gave,#showed):checked)" if long_input else ":not(:has(#custom:checked))"
     return (
-        ".story-app:not(:has(#custom:checked)) .capture{" + values + "}"
+        f".story-app{preset} .capture{{{values}}}"
         f".story-app:has(#showed:checked) .capture{{{edits}}}"
     )
 
@@ -70,12 +71,36 @@ def fields():
     return "".join(controls), "</div>" * (2 * len(START)), props, rules
 
 
-def install(page, words, examples=None):
+def long_editor(page):
+    """The desktop pattern accepts spaces. Give WebKit a separate validity state."""
+    field = (
+        '<input id="comma" type="text" required pattern="[a-zA-Z.,]*[a-zA-Z.][a-zA-Z.,]*" '
+        f'maxlength="{memory.MAX_CHARS}" value="Lily,had,a,blue,ball.,One,day,she,went,to,the,park,and,lost,her" '
+        'spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" '
+        'placeholder="Once,upon,a,time" aria-label="Long prompt" aria-describedby="help">'
+    )
+    return (
+        page.replace('#prompt,.reading{', '#comma,#prompt,.reading{')
+        .replace('#prompt{z-index:', '#comma,#prompt{z-index:')
+        .replace('#prompt:focus{', '#comma:focus,#prompt:focus{')
+        .replace('<input id="prompt"', field + '<input id="prompt"')
+        .replace('<div class="measure">', '<div class="measure"><div class="pair">')
+        .replace('        </div></div></div>\n      </div>', '        </div></div></div></div>\n      </div>')
+    )
+
+
+def install(page, words, examples=None, *, long_input=False):
     inputs, close, props, rules = fields()
-    css = Path("story/alternate.css").read_text()
+    css, _, extra = Path("story/alternate.css").read_text().partition("/* Long prompts */")
+    if long_input:
+        page = long_editor(page)
+        css = css.replace(".story-app .capture{", ".story-app:not(:has(#paragraph:checked)) .capture{")
+        css += extra
     reset = "".join(f"--slot{i}:initial;" for i in range(memory.HISTORY))
     css = css.replace("/* fields */", "\n".join(props)).replace("/* webkit */", TOUCH)
-    css = css.replace("/* slots */", reset).replace("/* prompts */", presets(words, examples))
+    css = css.replace("/* slots */", reset).replace(
+        "/* prompts */", presets(words, examples, long_input=long_input)
+    )
     css = css.replace("/* widths */", "\n".join(rules))
     # Keep the same checked radio on load. Its label and limit match the
     # platform default. The other lengths remain available on both paths.
@@ -92,18 +117,30 @@ def install(page, words, examples=None):
     page = page.replace(".modes input:checked+span", ".modes input:checked~span")
     page = page.replace(".modes input:focus-visible+span", ".modes input:focus-visible~span")
     before = Path("story/alternate.html.in").read_text() + inputs
+    if long_input:
+        before = before.replace(
+            "<span>Custom</span></label>",
+            '<span>Custom</span></label>\n    <label><input type="radio" name="opening" '
+            'id="paragraph" aria-label="Long prompt"><span>Long</span></label>',
+        )
     if examples:
         _, _, a, b, hint = examples
         before = before.replace(">Gave<", f">{a}<").replace(">Showed<", f">{b}<")
         before = re.sub(r'(<p class="hint">).*?(</p>)', rf"\g<1>{hint}\g<2>", before)
     after = close + "</div></div>\n"
+    long_help = (
+        "Long reads the last 128 tokens in one field. Type commas instead of spaces. "
+        "Each word or period counts as a token. "
+        if long_input
+        else ""
+    )
     return (
         page.replace("</head>", f"<style>\n{css}</style>\n</head>")
         .replace(
             "<p>Type up to",
             '<p class="single-help">The preset buttons supply the opening words directly. '
             'Custom uses the same blank font to measure one word per box. '
-            'A question mark stands for an unfamiliar word. '
+            f'{long_help}A question mark stands for an unfamiliar word. '
             'Desktop Chrome also accepts a single typed prompt of up to 128 tokens.</p>\n'
             '    <p class="line-help">Type up to',
         )

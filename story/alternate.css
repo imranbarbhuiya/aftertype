@@ -8,7 +8,7 @@
 .manual,.entry,.ruler{display:contents}
 .compat{margin-bottom:24px}
 .compat p{max-width:56ch;margin:10px 0 16px;color:var(--muted)}
-.compat a{display:inline-block;font-weight:600;padding:6px 0}
+.compat a{display:inline-block;font-weight:600;padding:6px 0;margin-right:18px}
 @container style(--capable:1){.story-app{display:block}.compat{display:none}}
 .wait span{display:none}
 #prompt:valid:not(:focus)+.measure .wait span{
@@ -80,5 +80,41 @@
     .openings{width:calc(100% - 94px)}
     .roll,.write label{width:87px;gap:4px}
     .openings span,.write span,.roll{font-size:12px}
+  }
+}
+/* Long prompts */
+#comma{display:none}
+@supports /* webkit */{
+  .story-app:has(#paragraph:checked) .hint{display:none}
+  .story-app:has(#paragraph:checked) .scanner{
+    position:relative;margin-top:10px;--editor:calc(var(--width) - 6px)
+  }
+  .story-app:has(#paragraph:checked) .rail{padding-top:calc(var(--bar) + 4px)}
+  .story-app:has(#paragraph:checked) :is(#comma,.help){display:block}
+  .story-app:has(#paragraph:checked) .scanner::before{display:block}
+  .story-app:has(#paragraph:checked) .scanner:has(#comma:valid:not(:focus)){
+    --pass0:sign(max(0,1ch / 1px - 500));transition:--pass0 0s 16ms
+  }
+  .story-app:has(#paragraph:checked) .help::before{
+    content:"Use commas instead of spaces. The model reads the last 128 words and periods."
+  }
+  .story-app:has(#paragraph:checked) #comma:invalid~.measure .help::before{
+    content:"Use letters, commas and periods without spaces.";
+    color:#a23c24
+  }
+  .story-app:has(#paragraph:checked) #comma:invalid{border-color:#a23c24}
+  .story-app:has(#paragraph:checked) #comma:invalid~.measure .wait::after{
+    content:"Try Once,upon,a,time"
+  }
+  .story-app:has(#paragraph:checked) #comma:focus:valid~.measure .wait::after{
+    content:"Tap Continue or press Tab when you’re ready."
+  }
+  .story-app:has(#paragraph:checked) #comma:is(:focus,:invalid)~.measure .wait span,
+  .story-app:has(#paragraph:checked):has(#comma:is(:focus,:invalid)) .roll{display:none}
+  .story-app:has(#paragraph:checked):has(#comma:focus:valid) button{
+    display:block;top:1px;right:0;height:42px;width:106px;font-size:15px
+  }
+  @media(max-width:370px){
+    .story-app:has(#paragraph:checked):has(#comma:focus:valid) button{width:87px;font-size:12px}
   }
 }

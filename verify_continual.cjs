@@ -67,7 +67,11 @@ function inspect(full) {
   return data;
 }
 
-async function exercise(browser, path, compact, practice) {
+async function exercise(browser, path, mode, practice) {
+  const preset = mode === 'Preset';
+  const webkit = mode === 'WebKit';
+  const compact = preset || webkit;
+  const input = (text) => (webkit ? text.replaceAll(' ', '_') : text);
   const page = await browser.newPage({
     offline: true,
     javaScriptEnabled: false,
@@ -78,7 +82,7 @@ async function exercise(browser, path, compact, practice) {
   const requests = [];
   page.on('request', (req) => requests.push(req.url()));
   const url = pathToFileURL(path).href;
-  if (compact) {
+  if (preset) {
     const branch =
       '@supports (-webkit-touch-callout:none) or (-webkit-nbsp-mode:space) or (not (field-sizing:content))';
     const html = readFileSync(path, 'utf8');
@@ -101,6 +105,10 @@ async function exercise(browser, path, compact, practice) {
     return page.evaluate(inspect, true);
   };
   const initial = await settled(0);
+  if (webkit) {
+    assert.equal(await page.locator('#corpus').inputValue(), 'The_kite_is_red.');
+    assert.equal(await page.locator('select').count(), 0);
+  } else assert.equal(await page.locator('.custom-link').isVisible(), preset);
   assert.equal(initial.compact, +compact);
   assert.equal(initial.recent.length, 0);
   assert.deepEqual(initial.first, initial.weights);
@@ -111,8 +119,8 @@ async function exercise(browser, path, compact, practice) {
   if (practice && !compact) lines.push('Snow is white.');
   for (const [i, line] of lines.entries()) {
     if (i) {
-      if (compact) await page.locator('#corpus-menu').selectOption(String(i));
-      else await page.locator('#corpus').fill(line);
+      if (preset) await page.locator('#corpus-menu').selectOption(String(i));
+      else await page.locator('#corpus').fill(input(line));
     }
     const previous = states.at(-1);
     const t = performance.now();
@@ -144,7 +152,7 @@ async function exercise(browser, path, compact, practice) {
         assert((query.prompt + query.output).startsWith(expected), expected + ' failed');
     }
     console.log(
-      compact ? 'Preset' : 'Desktop',
+      mode,
       practice ? 'practice' : 'new only',
       i + 1,
       Math.round(performance.now() - t) + 'ms',
@@ -152,8 +160,8 @@ async function exercise(browser, path, compact, practice) {
     );
     states.push(end);
   }
-  if (!compact) {
-    await page.locator('#prompt').fill('My cat');
+  if (!preset) {
+    await page.locator('#prompt').fill(input('My cat'));
     await page.locator('#prompt').blur();
     await page.setViewportSize({ width: 390, height: 880 });
   } else await page.locator('#prompt-menu').selectOption('5');
@@ -161,8 +169,8 @@ async function exercise(browser, path, compact, practice) {
   assert.equal(final.free.prompt, 'my cat');
   assert.deepEqual(final.weights, states.at(-1).weights);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
-  if (!compact) {
-    await page.locator('#corpus').fill('wrong?');
+  if (!preset) {
+    await page.locator('#corpus').fill(webkit ? 'Bad space' : 'wrong?');
     assert(await page.locator('#corpus').evaluate((x) => !x.validity.valid));
     assert.equal(
       await page.locator('.run').evaluate((x) => getComputedStyle(x).pointerEvents),
@@ -173,7 +181,7 @@ async function exercise(browser, path, compact, practice) {
   await page.waitForTimeout(350);
   const reset = await settled(0);
   assert.deepEqual(reset, initial, 'Reset changed the random start');
-  assert.deepEqual(requests, compact ? [] : [url]);
+  assert.deepEqual(requests, preset ? [] : [url]);
   await page.close();
   return { practice, steps: compact ? 16 : 24, lines, states: [...states, final] };
 }
@@ -188,12 +196,12 @@ async function exercise(browser, path, compact, practice) {
   try {
     console.log('Offline Chrome', browser.version());
     const path = resolve(process.argv[2] || 'continual.html');
-    for (const [compact, practice] of [
-      [false, true],
-      [false, false],
-      [true, true],
-    ])
-      runs.push(await exercise(browser, path, compact, practice));
+    const webkit = resolve(process.argv[3] || 'webkit.html');
+    runs.push(await exercise(browser, path, 'Desktop', true));
+    runs.push(await exercise(browser, path, 'Desktop', false));
+    runs.push(await exercise(browser, path, 'Preset', true));
+    runs.push(await exercise(browser, webkit, 'WebKit', true));
+    runs.push(await exercise(browser, webkit, 'WebKit', false));
   } finally {
     await browser.close();
   }

@@ -66417,6 +66417,7 @@ a:hover,button:hover,summary:hover{text-decoration:underline}
 button,select,summary,label{cursor:pointer;font:inherit}
 button,select{border:0;background:transparent;padding:0}
 button,summary{font-weight:600}
+.custom-link{display:none}
 :focus-visible,input[type=radio]:focus-visible+label{outline:3px solid #6383ff;outline-offset:2px;border-radius:6px}
 header,.brand,nav,.mark,.intro,.headline,.meta,.option,.guide,.bar,footer{display:flex;align-items:center}
 header,.intro,.headline,.meta,.guide,footer{justify-content:space-between;gap:12px}
@@ -66511,7 +66512,8 @@ footer{margin:18px 4px;flex-wrap:wrap;color:var(--muted);font-size:13px}
 details{padding:14px 4px;border-top:1px solid var(--line)}
 summary{font-size:15px;color:#204aa9}
 details p{margin:10px 0;font-size:15px;max-width:82ch}
-.compat{padding:10px 0}
+.compat{padding:22px 24px;background:#fff;border:1px solid #b6caec;border-radius:18px;box-shadow:0 4px 0 #ccdafa}
+.compat a{display:block;width:fit-content;color:white;background:var(--blue);border-radius:9px;padding:10px 15px;margin-top:14px;font-weight:600}
 form{display:none}
 @property --test{syntax:"<number>";inherits:true;initial-value:0}
 main{--test:if(style(--on:1):sin(90deg);else:0);--on:1}
@@ -66525,6 +66527,7 @@ main{--test:if(style(--on:1):sin(90deg);else:0);--on:1}
  .char-reader{padding-top:0;--corpusPass0:0!important;--promptPass0:0!important}
  .reader-prompt{min-height:0}.prompt-output{padding:12px 0 0}#prompt-menu{width:100%}
  .run{top:-48px}
+ .custom-link{display:inline-block;font-weight:600;margin-top:5px}
  form:has(#corpus-menu option[value='0']:checked) .corpus-output{--corpusLength:16;--corpusReady:1;--corpus0:20;--corpus1:8;--corpus2:5;--corpus3:27;--corpus4:11;--corpus5:9;--corpus6:20;--corpus7:5;--corpus8:27;--corpus9:9;--corpus10:19;--corpus11:27;--corpus12:18;--corpus13:5;--corpus14:4;--corpus15:28;}form:has(#corpus-menu option[value='1']:checked) .corpus-output{--corpusLength:15;--corpusReady:1;--corpus0:13;--corpus1:25;--corpus2:27;--corpus3:3;--corpus4:1;--corpus5:20;--corpus6:27;--corpus7:9;--corpus8:19;--corpus9:27;--corpus10:7;--corpus11:18;--corpus12:1;--corpus13:25;--corpus14:28;--corpus15:0;}form:has(#corpus-menu option[value='2']:checked) .corpus-output{--corpusLength:15;--corpusReady:1;--corpus0:1;--corpus1:27;--corpus2:19;--corpus3:20;--corpus4:1;--corpus5:18;--corpus6:27;--corpus7:9;--corpus8:19;--corpus9:27;--corpus10:7;--corpus11:15;--corpus12:12;--corpus13:4;--corpus14:28;--corpus15:0;}form:has(#corpus-menu option[value='3']:checked) .corpus-output{--corpusLength:14;--corpusReady:1;--corpus0:6;--corpus1:9;--corpus2:19;--corpus3:8;--corpus4:27;--corpus5:3;--corpus6:1;--corpus7:14;--corpus8:27;--corpus9:19;--corpus10:23;--corpus11:9;--corpus12:13;--corpus13:28;--corpus14:0;--corpus15:0;}form:has(#prompt-menu option[value='0']:checked) .prompt-output{--promptLength:3;--promptReady:1;--prompt0:20;--prompt1:8;--prompt2:5;--prompt3:0;--prompt4:0;--prompt5:0;--prompt6:0;--prompt7:0;}form:has(#prompt-menu option[value='1']:checked) .prompt-output{--promptLength:2;--promptReady:1;--prompt0:13;--prompt1:25;--prompt2:0;--prompt3:0;--prompt4:0;--prompt5:0;--prompt6:0;--prompt7:0;}form:has(#prompt-menu option[value='2']:checked) .prompt-output{--promptLength:1;--promptReady:1;--prompt0:1;--prompt1:0;--prompt2:0;--prompt3:0;--prompt4:0;--prompt5:0;--prompt6:0;--prompt7:0;}form:has(#prompt-menu option[value='3']:checked) .prompt-output{--promptLength:4;--promptReady:1;--prompt0:6;--prompt1:9;--prompt2:19;--prompt3:8;--prompt4:0;--prompt5:0;--prompt6:0;--prompt7:0;}form:has(#prompt-menu option[value='4']:checked) .prompt-output{--promptLength:8;--promptReady:1;--prompt0:20;--prompt1:8;--prompt2:5;--prompt3:27;--prompt4:11;--prompt5:9;--prompt6:20;--prompt7:5;}form:has(#prompt-menu option[value='5']:checked) .prompt-output{--promptLength:6;--promptReady:1;--prompt0:13;--prompt1:25;--prompt2:27;--prompt3:3;--prompt4:1;--prompt5:20;--prompt6:0;--prompt7:0;}form:has(#prompt-menu option[value='6']:checked) .prompt-output{--promptLength:6;--promptReady:1;--prompt0:1;--prompt1:27;--prompt2:19;--prompt3:20;--prompt4:1;--prompt5:18;--prompt6:0;--prompt7:0;}form:has(#prompt-menu option[value='7']:checked) .prompt-output{--promptLength:0;--promptReady:1;--prompt0:0;--prompt1:0;--prompt2:0;--prompt3:0;--prompt4:0;--prompt5:0;--prompt6:0;--prompt7:0;}
 }
 @media(max-width:740px){
@@ -66556,12 +66559,12 @@ main{--test:if(style(--on:1):sin(90deg);else:0);--on:1}
 <a class="brand" href="index.html"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Aftertype</a>
 <nav aria-label="Aftertype"><a href="index.html">Stories</a><strong aria-current="page">Train</strong><a href="attempts.html">Attempts</a><a href="https://github.com/imranbarbhuiya/aftertype" aria-label="Source code on GitHub">Source ↗︎</a></nav>
 </header>
-<p class="compat">This experiment needs CSS view timelines, math and style queries. Try a recent desktop Chrome.</p>
+<p class="compat">Train the same GPT with 16 steps per lesson in a version built for Safari. <a href="webkit.html">Open the Safari trainer →</a></p>
 <form autocomplete="off">
 <input type="submit" hidden disabled>
 <input type="radio" id="empty" name="lesson" checked hidden>
 <div class="intro"><div><h1>Keep teaching the same GPT</h1>
-<p>Train on one sentence, then another. Can it still finish the first?</p></div>
+<p>Train on one sentence, then another. Can it still finish the first? <a class="custom-link" href="webkit.html">Type your own sentences →</a></p></div>
 <button type="reset">Reset</button></div>
 <div class="scope"><div class="memory"><div class="control"><div class="model lab">
 <div class="headline"><label for="corpus">New lesson</label>
@@ -66617,8 +66620,8 @@ main{--test:if(style(--on:1):sin(90deg);else:0);--on:1}
 <div class="commit24">
 <div class="frame f24 loss24 ">
 <div class="run">
-<div class="choice a"><input type="radio" name="lesson" id="trainA"><label for="trainA">Train<span class="typed"> 24 steps</span><span class="only-menu"> 16 steps</span></label></div>
-<div class="choice b"><input type="radio" name="lesson" id="trainB"><label for="trainB">Train<span class="typed"> 24 steps</span><span class="only-menu"> 16 steps</span></label></div>
+<div class="choice a"><input type="radio" name="lesson" id="trainA"><label for="trainA">Train<span> <span class="typed">24</span><span class="only-menu">16</span> steps</span></label></div>
+<div class="choice b"><input type="radio" name="lesson" id="trainB"><label for="trainB">Train<span> <span class="typed">24</span><span class="only-menu">16</span> steps</span></label></div>
 <div class="working">Training</div>
 </div>
 <div class="guide">
@@ -66648,7 +66651,7 @@ main{--test:if(style(--on:1):sin(90deg);else:0);--on:1}
 <p>The colored strip shows all the weights. Blue marks positive values and orange marks negative ones. A stronger color means a larger magnitude.</p>
 <p>With practice on, each batch includes your new line and up to two previous lines. Turn it off to train on the new line alone. Either way the model keeps its weights and the page shows the three most recent lessons. Older lines can be forgotten.</p>
 <p>Recall supplies the first word, up to eight characters. The model generates up to 16 more characters, taking the most likely next character each time. The display stops at a period or exclamation mark. The model sees only eight characters at a time and treats uppercase and lowercase alike.</p>
-<p class="only-menu">Safari uses preset sentences. Use desktop Chrome to type your own.</p>
+<p class="only-menu">To write your own lessons, open the <a href="webkit.html">Safari trainer</a>. Switching pages starts a new model.</p>
 </details>
 </form>
 </main>

@@ -1,7 +1,8 @@
 <aside class="compat sheet">
-  <h2>Try a lighter version</h2>
-  <p>This browser lacks a CSS feature the full model needs. You can still predict the next word here, or open this page in desktop Chrome for full stories.</p>
-  <a href="lite.html">Predict a word →</a>
+  <h2>Try another demo</h2>
+  <p>Full stories need newer CSS features. You can train a small GPT here or try one prediction in Lite.</p>
+  <a href="webkit.html">Train a GPT →</a>
+  <a href="lite.html">Predict a word in Lite →</a>
 </aside>
 <div class="story-app">
   <div class="openings" role="radiogroup" aria-label="Story opening">
