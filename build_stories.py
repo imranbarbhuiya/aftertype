@@ -316,6 +316,11 @@ def build(
                     event_ui.customize(fields)
                     if locations:
                         spatial_ui.customize(fields)
+                        fields["STORIES_LINK"] += '<a href="train.html">Train</a>'
+                        fields["SAMPLING_CSS"] += (
+                            "@media(max-width:430px){nav>*{padding-inline:6px}}"
+                            "@media(max-width:390px){nav>*{padding-inline:5px}nav{font-size:12px}}"
+                        )
             if not locations:
                 label = "Events" if replay else "Roles" if aligned else "Experts"
                 fields["STORIES_LINK"] = (

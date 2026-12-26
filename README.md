@@ -1,8 +1,42 @@
 # Aftertype
 
-**[Write a story](https://aftertype.parbez.me/) · [Lite](https://aftertype.parbez.me/lite) · [Earlier attempts](https://aftertype.parbez.me/attempts)**
+**[Write a story](https://aftertype.parbez.me/) · [Train a model](https://aftertype.parbez.me/train) · [Lite](https://aftertype.parbez.me/lite) · [Earlier attempts](https://aftertype.parbez.me/attempts)**
 
 Aftertype runs trained language models in the browser’s CSS engine. In desktop Chrome, type an opening in the text field and press Tab. CSS computes attention, next-token probabilities and a new draw for each generated word or period. Each demo is a single HTML file you can open offline. There’s no JavaScript, WebAssembly, inference server or separate download for the weights.
+
+## Can a stylesheet train a model?
+
+Open [Train](https://aftertype.parbez.me/train) in Chrome, or save [train.html](train.html) and disconnect. This page trains a **376-parameter, single-head attention model from scratch**. CSS computes the loss, backpropagates gradients and runs Adam. The file contains random starting weights and the training examples. It contains no trained checkpoint.
+
+1. Look at `Mia Lily dax`. With the default seed, the untrained model guesses **Zoe**.
+2. Choose **Train 32 steps**. The top prediction changes to **Mia**. The green bars show how much attention goes to each input. The loss chart and weight colors come from the same computation.
+3. Choose **Flip answers**. The training labels reverse. The same initial weights and the same prompt now produce **Lily**.
+4. Try **Edit the 32 training answers**. Each answer can be any of the eight names, including a name outside the prompt. Edited answers stay fixed when you flip the others. Reset clears the edits.
+
+The lesson has eight names and two made-up words. Each example starts with two names and a word, then supplies a target for the fourth token. The first preset uses the first name for `dax` and the second for `wug`. The model scores all ten tokens. The 48 test prompts use name pairs absent from training in **both** orders. Expanding the results shows every prediction. Editing an answer hides the preset score because a custom rule has no known answer key.
+
+### What happens inside CSS?
+
+The [compiler](learn/compiler.py) writes the formulas once. Each training step runs the same rules on nested HTML elements.
+
+- The form sets the seed, the 32 target IDs and the step count via `:has()` and `:checked`. Python draws five reproducible random starting vectors at build time.
+- Token and position embeddings feed eight-dimensional queries, keys and values. The last token attends to all three positions. A linear layer turns the weighted sum into ten scores. CSS computes the mean cross-entropy using a numerically stable softmax.
+- The compiler traces the operations to generate derivative expressions. CSS evaluates those expressions on the current batch, summing contributions where multiple examples share a projection. Adam updates the weights and two moving averages per weight. A child element receives the new state through inherited custom properties.
+- A separate forward pass uses the resulting weights to answer the selected prompt. Changing this prompt leaves the training data and weights alone. Each configuration describes a finite run of up to 32 updates. The page saves no weights between visits.
+
+This is a small supervised next-token task with fixed inputs and editable answers. It has no free-text training, feed-forward block or long-form generation. The larger [Stories](https://aftertype.parbez.me/) model still uses weights trained offline.
+
+### What did it learn?
+
+Seed 11 was chosen to give a clear demonstration. It got 7/48 right before training and 48/48 after 16 and 32 steps on the original preset. On the reversed preset it also got 48/48 after training. Across the five available seeds and both presets, the score was 462/480 after 16 steps and 460/480 after 32. Extra steps sometimes reduced accuracy on unseen pairs. These totals repeat the same 48 prompts under ten conditions.
+
+For a custom lesson, pair Mia with Ava, Ben with Sam, Tom with Max and Lily with Zoe. Fill in the first person’s friend for `dax` and the second person’s friend for `wug`. None of the 32 answers appears in its input. With seed 11, Chrome picked **Ava** for `Mia Lily dax` and got all 48 test answers right. This mapping was selected after trying several. Flipping the preset with every answer overridden left every weight unchanged.
+
+In Chrome 159 with networking and page scripts disabled, the [browser checks](verify_learning.cjs) agreed with [NumPy](learn/reference.py) on all 2,400 test predictions across five step settings, five seeds and both presets. In twelve detailed comparisons, maximum absolute error was below 0.000067 for 99,264 weight values and 0.000018 for 94,752 gradient values. Floating-point rounding can affect very close predictions in other configurations.
+
+On a shared Apple M3 Mac, a jump from 0 to 32 steps took a median of 0.70 seconds across the ten conditions (0.59–1.18 seconds). This measures the automated click through reading the computed test results in an already open tab. It excludes loading the page.
+
+In iOS 27.3 Simulator Safari, the default example went from Zoe to Mia after 32 updates, then Lily after reversing the answers. The untrained score was 7/48 and both final scores were 48/48. The detailed numerical checks above cover Chrome. Two changes helped Safari. A small second moment rounded to zero when read through a CSS variable, so the optimizer stores the first moment and epsilon at a million times their values and the second moment at a trillion times its value. Those factors cancel in Adam. The winner also uses numeric differences because a style query comparing a fraction to its own maximum could miss a match.
 
 ## Where did the key go?
 
@@ -544,7 +578,7 @@ In a separate local Chrome 159 run with page scripts and networking disabled, al
 
 The demo can still use substantial browser memory. Try **Next token** for a cheaper preview.
 
-**Hosting note.** The homepage, [Story events](https://aftertype.parbez.me/events), [Story roles](https://aftertype.parbez.me/roles), [Mixture of experts](https://aftertype.parbez.me/experts), [Object memory](https://aftertype.parbez.me/objects), [Associative memory](https://aftertype.parbez.me/associations), [Story memory](https://aftertype.parbez.me/memory), [Two blocks](https://aftertype.parbez.me/deep), [Sampling](https://aftertype.parbez.me/sampling) and [Long stories](https://aftertype.parbez.me/long) allow HTTP compression. On Cloudflare, a configuration rule disables Real User Monitoring for the exact hostname `aftertype.parbez.me` so the edge does not inject an analytics script. If you host a copy with automatic analytics, disable injection for your hostname or keep `no-transform` on these pages too. The [earlier demos](_headers) still use `no-transform`.
+**Hosting note.** The homepage, [Train](https://aftertype.parbez.me/train), [Story events](https://aftertype.parbez.me/events), [Story roles](https://aftertype.parbez.me/roles), [Mixture of experts](https://aftertype.parbez.me/experts), [Object memory](https://aftertype.parbez.me/objects), [Associative memory](https://aftertype.parbez.me/associations), [Story memory](https://aftertype.parbez.me/memory), [Two blocks](https://aftertype.parbez.me/deep), [Sampling](https://aftertype.parbez.me/sampling) and [Long stories](https://aftertype.parbez.me/long) allow HTTP compression. On Cloudflare, a configuration rule disables Real User Monitoring for the exact hostname `aftertype.parbez.me` so the edge does not inject an analytics script. If you host a copy with automatic analytics, disable injection for your hostname or keep `no-transform` on these pages too. The [earlier demos](_headers) still use `no-transform`.
 
 ### Two-sentence version
 
@@ -684,6 +718,16 @@ This is a word completer. It can invent spellings and has no sentence context. T
 ## Build and verify
 
 Python is only used for training, compilation and reference checks. Run these commands from the repository root with uv installed. The supplied checkpoints are sufficient to build the model demos. The [archive](attempts.html) and [original prototype](first.html) are static files.
+
+### In-browser training
+
+```sh
+uv run --python 3.13 build_learning.py
+uv run --python 3.13 test_learning.py
+node verify_learning.cjs
+```
+
+The build writes `train.html`. The unit tests check all 376 derivatives by finite differences, including on custom labels. The optional browser verifier needs Chrome and Playwright. Set `PLAYWRIGHT_PATH` to the absolute path of an existing Playwright installation if it is outside `~/.local/share/playwright/node_modules/playwright`. The script drives Chrome from outside the page and compares its computed CSS properties against [the reference](learn/check.py). No test code is shipped in the page.
 
 ### Spatial memory
 
