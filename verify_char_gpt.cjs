@@ -2,6 +2,7 @@
 // absolute directory of an existing Playwright installation if needed.
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
+const { readFileSync } = require('node:fs');
 const { homedir } = require('node:os');
 const { join, resolve } = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -60,8 +61,8 @@ function read(steps) {
   };
 }
 
-async function verify(browser) {
-  const url = pathToFileURL(resolve(process.argv[2] || 'char.html')).href;
+async function verify(browser, path) {
+  const url = pathToFileURL(path).href;
   const page = await browser.newPage({
     offline: true, javaScriptEnabled: false, serviceWorkers: 'block',
   });
@@ -106,7 +107,7 @@ async function verify(browser) {
 
   const initial = await capture('untrained', 0);
   assert.equal(initial.temperature, 0);
-  await train(8);
+  await begin(page, 's8');
   const partial = await capture('partial', 8);
   await train(32);
   const trained = await capture('trained', 32);
@@ -154,7 +155,78 @@ async function verify(browser) {
     await capture('overlapping reads ' + (i + 1), 0);
   }
   assert.deepEqual(requests, [url]);
+  await page.close();
   return traces;
+}
+
+// Observe the synchronous state so a busy machine cannot miss the brief
+// interval between the click and the first checkpoint.
+async function begin(page, id) {
+  const feedback = await page.locator(`label[for="${id}"]`).evaluate(label => {
+    label.click();
+    const progress = document.querySelector('.progress');
+    const output = getComputedStyle(document.querySelector('.readout'));
+    return [progress.offsetWidth > 0, output.getPropertyValue('--trained'),
+      output.getPropertyValue('--armed'), output.getPropertyValue('--loss')];
+  });
+  assert.deepEqual(feedback.slice(0, 3), [true, '0', '0'], 'Expected feedback before training');
+  assert(Number(feedback[3]) > 0, 'Starting loss disappeared');
+}
+
+async function verifyPresets(browser, path) {
+  // Force just the feature query in memory to exercise the same controls
+  // offline in Chromium. This checks the CSS state machine, not WebKit.
+  const html = readFileSync(path, 'utf8');
+  const branch = /@supports \(-webkit-touch-callout:none\)[^{]+\{/;
+  assert(branch.test(html), 'Missing preset fallback');
+  const page = await browser.newPage({
+    offline: true, javaScriptEnabled: false, serviceWorkers: 'block',
+    viewport: { width: 390, height: 900 },
+  });
+  await page.setContent(html.replace(branch, '@media all{'));
+  async function inspect() {
+    return page.evaluate(() => {
+      const get = (el, key) => getComputedStyle(el).getPropertyValue('--' + key);
+      const out = document.querySelector('.readout');
+      const abc = "_abcdefghijklmnopqrstuvwxyz .,'!";
+      return {
+        target: Number(get(out, 'targetSteps')),
+        completed: Number(get(out, 'trained')),
+        progress: document.querySelector('.progress').offsetWidth > 0,
+        correct: Number(get(out, 'correct')),
+        prompt: Array.from({ length: Number(get(out, 'promptLength')) },
+          (_, i) => abc[get(out, 'prompt' + i)]).join(''),
+        generated: Array.from(document.querySelectorAll('.glyph'),
+          el => abc[get(el, 'winner')]).join(''),
+      };
+    });
+  }
+  async function select(index, prefix) {
+    await page.locator(`.samples label[for="p${index}-s0"]`).click();
+    const current = await inspect();
+    assert.equal(current.prompt, prefix);
+    assert.equal(current.target, 0, 'A text switch must never request training');
+    assert.equal(current.completed, 0);
+    assert.equal(current.progress, false);
+  }
+  async function train(index, correct, completion) {
+    await begin(page, `p${index}-s16`);
+    await page.locator('.progress').waitFor({ state: 'hidden', timeout: 90000 });
+    const current = await inspect();
+    assert.equal(current.completed, 16);
+    assert.equal(current.correct, correct);
+    assert.equal(current.generated, completion);
+  }
+  await train(0, 32, ' is red. a ball is blue.');
+  await select(2, 'we love');
+  await train(2, 40, ' cats! we love cats! we ');
+  await select(0, 'the kite');
+  await select(2, 'we love');
+  await select(1, 'the kite');
+  await train(1, 32, ' is blue. a ball is red.');
+  await select(3, 'once');
+  await page.close();
+  console.log('Preset controls passed immediate feedback, training and reset on text switch');
 }
 
 async function main() {
@@ -164,7 +236,9 @@ async function main() {
   let traces;
   try {
     console.log('Offline Chrome', browser.version());
-    traces = await verify(browser);
+    const path = resolve(process.argv[2] || 'char.html');
+    traces = await verify(browser, path);
+    await verifyPresets(browser, path);
   } finally {
     await browser.close();
   }

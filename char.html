@@ -10,6 +10,7 @@
 @property --trained { syntax:"<integer>"; inherits:true; initial-value:0 }
 @property --targetSteps { syntax:"<integer>"; inherits:true; initial-value:0 }
 @property --proceed { syntax:"<integer>"; inherits:false; initial-value:0 }
+@property --armed { syntax:"<integer>"; inherits:true; initial-value:0 }
 @property --x0 { syntax:"<number>"; inherits:false; initial-value:0 }
 @property --x1 { syntax:"<number>"; inherits:false; initial-value:0 }
 @property --x2 { syntax:"<number>"; inherits:false; initial-value:0 }
@@ -34692,29 +34693,78 @@ form:has(#seed option[value='2']:checked) .engine{
 .f29{--b1:0.957608841725;--b2:0.0295690327369}
 .f30{--b1:0.961847957552;--b2:0.0305394637042}
 .f31{--b1:0.965663161797;--b2:0.0315089242405}
-.engine{--go:1;--plan:calc(10 * var(--initial) + var(--preset,0))}
-form:has(#s0:checked) .engine{--targetSteps:0}
-form:has(#s4:checked) .engine{--targetSteps:4}
-form:has(#s8:checked) .engine{--targetSteps:8}
-form:has(#s16:checked) .engine{--targetSteps:16}
-form:has(#s32:checked) .engine{--targetSteps:32}
-.f4,.f8,.f12,.f16,.f20,.f24,.f28{--go:0}
+.engine{--go:1;--plan:calc(10 * var(--initial) + var(--preset,0))}.f0{--go:var(--armed)}
+form:has(.step0:checked) .engine{--targetSteps:0}
+form:has(.step4:checked) .engine{--targetSteps:4}
+form:has(.step8:checked) .engine{--targetSteps:8}
+form:has(.step16:checked) .engine{--targetSteps:16}
+form:has(.step32:checked) .engine{--targetSteps:32}
+@container style(--corpusReady:1){form:has(.run:checked) .engine{--proceed:var(--plan);transition:--proceed 0s 180ms;--armed:calc(1 - sign(abs(var(--proceed) - var(--plan))))}}
+@container style(--compact:1){
+.f2{--go:0}
 @container style(--corpusReady:1) and style(--go:1){
-form:has(#s4:checked,#s8:checked,#s16:checked,#s32:checked) .f4{--trained:4}
-form:has(#s8:checked,#s16:checked,#s32:checked) .f4{--proceed:var(--plan);transition:--proceed 0s 25ms;--go:calc(1 - sign(abs(var(--proceed) - var(--plan))))}
-form:has(#s8:checked,#s16:checked,#s32:checked) .f8{--trained:8}
-form:has(#s16:checked,#s32:checked) .f8{--proceed:var(--plan);transition:--proceed 0s 25ms;--go:calc(1 - sign(abs(var(--proceed) - var(--plan))))}
-form:has(#s16:checked,#s32:checked) .f12{--trained:12}
-form:has(#s16:checked,#s32:checked) .f12{--proceed:var(--plan);transition:--proceed 0s 25ms;--go:calc(1 - sign(abs(var(--proceed) - var(--plan))))}
-form:has(#s16:checked,#s32:checked) .f16{--trained:16}
-form:has(#s32:checked) .f16{--proceed:var(--plan);transition:--proceed 0s 25ms;--go:calc(1 - sign(abs(var(--proceed) - var(--plan))))}
-form:has(#s32:checked) .f20{--trained:20}
-form:has(#s32:checked) .f20{--proceed:var(--plan);transition:--proceed 0s 25ms;--go:calc(1 - sign(abs(var(--proceed) - var(--plan))))}
-form:has(#s32:checked) .f24{--trained:24}
-form:has(#s32:checked) .f24{--proceed:var(--plan);transition:--proceed 0s 25ms;--go:calc(1 - sign(abs(var(--proceed) - var(--plan))))}
-form:has(#s32:checked) .f28{--trained:28}
-form:has(#s32:checked) .f28{--proceed:var(--plan);transition:--proceed 0s 25ms;--go:calc(1 - sign(abs(var(--proceed) - var(--plan))))}
-form:has(#s32:checked) .f32{--trained:32}
+form:has(.step4:checked,.step8:checked,.step16:checked,.step32:checked) .f2{--trained:2}
+form:has(.step4:checked,.step8:checked,.step16:checked,.step32:checked) .f2{--proceed:var(--plan);transition:--proceed 0s 90ms;--go:calc(1 - sign(abs(var(--proceed) - var(--plan))))}
+}
+}
+.f4{--go:0}
+@container style(--corpusReady:1) and style(--go:1){
+form:has(.step4:checked,.step8:checked,.step16:checked,.step32:checked) .f4{--trained:4}
+form:has(.step8:checked,.step16:checked,.step32:checked) .f4{--proceed:var(--plan);transition:--proceed 0s 90ms;--go:calc(1 - sign(abs(var(--proceed) - var(--plan))))}
+}
+@container style(--compact:1){
+.f6{--go:0}
+@container style(--corpusReady:1) and style(--go:1){
+form:has(.step8:checked,.step16:checked,.step32:checked) .f6{--trained:6}
+form:has(.step8:checked,.step16:checked,.step32:checked) .f6{--proceed:var(--plan);transition:--proceed 0s 90ms;--go:calc(1 - sign(abs(var(--proceed) - var(--plan))))}
+}
+}
+.f8{--go:0}
+@container style(--corpusReady:1) and style(--go:1){
+form:has(.step8:checked,.step16:checked,.step32:checked) .f8{--trained:8}
+form:has(.step16:checked,.step32:checked) .f8{--proceed:var(--plan);transition:--proceed 0s 90ms;--go:calc(1 - sign(abs(var(--proceed) - var(--plan))))}
+}
+@container style(--compact:1){
+.f10{--go:0}
+@container style(--corpusReady:1) and style(--go:1){
+form:has(.step16:checked,.step32:checked) .f10{--trained:10}
+form:has(.step16:checked,.step32:checked) .f10{--proceed:var(--plan);transition:--proceed 0s 90ms;--go:calc(1 - sign(abs(var(--proceed) - var(--plan))))}
+}
+}
+.f12{--go:0}
+@container style(--corpusReady:1) and style(--go:1){
+form:has(.step16:checked,.step32:checked) .f12{--trained:12}
+form:has(.step16:checked,.step32:checked) .f12{--proceed:var(--plan);transition:--proceed 0s 90ms;--go:calc(1 - sign(abs(var(--proceed) - var(--plan))))}
+}
+@container style(--compact:1){
+.f14{--go:0}
+@container style(--corpusReady:1) and style(--go:1){
+form:has(.step16:checked,.step32:checked) .f14{--trained:14}
+form:has(.step16:checked,.step32:checked) .f14{--proceed:var(--plan);transition:--proceed 0s 90ms;--go:calc(1 - sign(abs(var(--proceed) - var(--plan))))}
+}
+}
+.f16{--go:0}
+@container style(--corpusReady:1) and style(--go:1){
+form:has(.step16:checked,.step32:checked) .f16{--trained:16}
+form:has(.step32:checked) .f16{--proceed:var(--plan);transition:--proceed 0s 90ms;--go:calc(1 - sign(abs(var(--proceed) - var(--plan))))}
+}
+.f20{--go:0}
+@container style(--corpusReady:1) and style(--go:1){
+form:has(.step32:checked) .f20{--trained:20}
+form:has(.step32:checked) .f20{--proceed:var(--plan);transition:--proceed 0s 90ms;--go:calc(1 - sign(abs(var(--proceed) - var(--plan))))}
+}
+.f24{--go:0}
+@container style(--corpusReady:1) and style(--go:1){
+form:has(.step32:checked) .f24{--trained:24}
+form:has(.step32:checked) .f24{--proceed:var(--plan);transition:--proceed 0s 90ms;--go:calc(1 - sign(abs(var(--proceed) - var(--plan))))}
+}
+.f28{--go:0}
+@container style(--corpusReady:1) and style(--go:1){
+form:has(.step32:checked) .f28{--trained:28}
+form:has(.step32:checked) .f28{--proceed:var(--plan);transition:--proceed 0s 90ms;--go:calc(1 - sign(abs(var(--proceed) - var(--plan))))}
+}
+@container style(--corpusReady:1) and style(--go:1){
+form:has(.step32:checked) .f32{--trained:32}
 }
 .f0{--L0:var(--loss)}
 .f1{--L1:var(--loss)}
@@ -34750,11 +34800,11 @@ form:has(#s32:checked) .f32{--trained:32}
 .f31{--L31:var(--loss)}
 .f32{--L32:var(--loss)}
 @container style(--corpusReady:1) and style(--go:1){
-form:has(#s0:checked) .loss0,
-form:has(#s4:checked) .loss4,
-form:has(#s8:checked) .loss8,
-form:has(#s16:checked) .loss16,
-form:has(#s32:checked) .loss32{
+form:has(.step0:checked) .loss0,
+form:has(.step4:checked) .loss4,
+form:has(.step8:checked) .loss8,
+form:has(.step16:checked) .loss16,
+form:has(.step32:checked) .loss32{
 --x0:sqrt((var(--w0)*var(--w0) + var(--w1)*var(--w1) + var(--w2)*var(--w2) + var(--w3)*var(--w3) + var(--w4)*var(--w4) + var(--w5)*var(--w5) + var(--w6)*var(--w6) + var(--w7)*var(--w7)) / 8 + 1e-05);
 --x1:calc(var(--w0) / var(--x0));
 --x2:calc(var(--w1) / var(--x0));
@@ -47854,10 +47904,11 @@ form:has(#s32:checked) .loss32{
 --loss:calc((var(--x273) + var(--x556) + var(--x839) + var(--x1122) + var(--x1405) + var(--x1688) + var(--x1971) + var(--x2254) + var(--x2537) + var(--x2820) + var(--x3103) + var(--x3386) + var(--x3669) + var(--x3952) + var(--x4235) + var(--x4518) + var(--x4801) + var(--x5084) + var(--x5367) + var(--x5650) + var(--x5933) + var(--x6216) + var(--x6499) + var(--x6782) + var(--x7065) + var(--x7348) + var(--x7631) + var(--x7914) + var(--x8197) + var(--x8480) + var(--x8763) + var(--x9046) + var(--x9329) + var(--x9612) + var(--x9895) + var(--x10178) + var(--x10461) + var(--x10744) + var(--x11027) + var(--x11310) + var(--x11593) + var(--x11876) + var(--x12159) + var(--x12442) + var(--x12725) + var(--x13008) + var(--x13291) + var(--x13574)) / var(--count));
 --correct:calc(var(--hit0) + var(--hit1) + var(--hit2) + var(--hit3) + var(--hit4) + var(--hit5) + var(--hit6) + var(--hit7) + var(--hit8) + var(--hit9) + var(--hit10) + var(--hit11) + var(--hit12) + var(--hit13) + var(--hit14) + var(--hit15) + var(--hit16) + var(--hit17) + var(--hit18) + var(--hit19) + var(--hit20) + var(--hit21) + var(--hit22) + var(--hit23) + var(--hit24) + var(--hit25) + var(--hit26) + var(--hit27) + var(--hit28) + var(--hit29) + var(--hit30) + var(--hit31) + var(--hit32) + var(--hit33) + var(--hit34) + var(--hit35) + var(--hit36) + var(--hit37) + var(--hit38) + var(--hit39) + var(--hit40) + var(--hit41) + var(--hit42) + var(--hit43) + var(--hit44) + var(--hit45) + var(--hit46) + var(--hit47));
 }
-form:has(#s4:checked) .back4,
-form:has(#s8:checked) .back8,
-form:has(#s16:checked) .back16,
-form:has(#s32:checked) .back32{
+@container style(--armed:1){
+form:has(.step4:checked) .back4,
+form:has(.step8:checked) .back8,
+form:has(.step16:checked) .back16,
+form:has(.step32:checked) .back32{
 --x9:calc((var(--x1)*var(--dx1) + var(--x2)*var(--dx2) + var(--x3)*var(--dx3) + var(--x4)*var(--dx4) + var(--x5)*var(--dx5) + var(--x6)*var(--dx6) + var(--x7)*var(--dx7) + var(--x8)*var(--dx8)) / 8);
 --x35:calc(var(--dx34) / 2.8284271247461903);
 --x37:calc(var(--dx36) / 2.8284271247461903);
@@ -61147,10 +61198,11 @@ form:has(#s32:checked) .back32{
 --nv1079:calc(.999*var(--v1079) + 1000000000*var(--g1079)*var(--g1079));
 --nw1079:calc(var(--w1079) - var(--rate)*var(--nm1079) / var(--b1) / (sqrt(var(--nv1079) / var(--b2)) + .01));
 }
-form:has(#s4:checked) .commit4,
-form:has(#s8:checked) .commit8,
-form:has(#s16:checked) .commit16,
-form:has(#s32:checked) .commit32{
+}
+form:has(.step4:checked) .commit4,
+form:has(.step8:checked) .commit8,
+form:has(.step16:checked) .commit16,
+form:has(.step32:checked) .commit32{
 --w0:var(--nw0);
 --m0:var(--nm0);
 --v0:var(--nv0);
@@ -65268,7 +65320,7 @@ header{margin:0 3px 32px}
 .mark i:last-child{height:34px}
 nav,.switch{background:#dce6f7;padding:4px;border-radius:11px;font-size:14px;font-weight:500}
 nav>*,.switch label{padding:7px 15px;border-radius:8px;color:var(--muted)}
-nav strong,.switch input:checked+label{background:white;color:var(--blue);font-weight:600;box-shadow:0 1px 4px #25365c24}
+nav strong,.switch input:checked+label,form:has(.step0:checked) .switch label:first-of-type{background:white;color:var(--blue);font-weight:600;box-shadow:0 1px 4px #25365c24}
 .intro{margin:0 3px 20px}
 .intro p{margin-top:7px}
 .tools{gap:14px;font-size:14px;white-space:nowrap}
@@ -65288,7 +65340,7 @@ nav strong,.switch input:checked+label{background:white;color:var(--blue);font-w
 .reader-prompt:after{content:"Reading prompt…"}
 .char-reader input{z-index:1}
 .controls{margin:17px 0 21px}
-.controls p{font-size:14px}
+.controls p{font-size:14px;min-height:31px;align-content:center}
 .guide .custom,form:has(#corpus:user-valid) .guide .example{display:none}
 form:has(#corpus:user-valid) .guide .custom{display:inline}
 .switch{gap:2px;background:#eaf0fa;white-space:nowrap}
@@ -65297,11 +65349,19 @@ form:has(#corpus:user-valid) .guide .custom{display:inline}
 .switch label:last-child{background:var(--blue);color:white;min-width:135px;font-weight:600}
 .switch label:last-child:hover{background:#173acc}
 .switch input:checked+label:last-child{background:var(--green);color:white;font-size:0}
-.switch input:checked+label:last-child:after{content:"✓ 32 steps";font-size:14px}
+.switch input:checked+label:last-child:after{counter-reset:steps var(--targetSteps);content:"✓ " counter(steps) " steps";font-size:14px}
 input[type=radio]{position:absolute;width:1px;height:1px;clip-path:inset(50%);white-space:nowrap}
+.progress{display:none;flex-direction:column;gap:6px;min-width:0;flex:1;max-width:380px}
+.progress strong{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--blue)}
+.progress strong:before{content:"";width:12px;height:12px;border:2px solid #c6d5ff;border-top-color:currentColor;border-radius:50%}
+.progress strong:after{counter-reset:t var(--trained) g var(--targetSteps);content:counter(t) " / " counter(g) " steps";margin-left:auto;font-weight:500;font-size:13px}
+.progress i{display:block;height:5px;border-radius:3px;overflow:hidden;background:#e3ebfe}
+.progress i:before{content:"";display:block;height:100%;width:calc(100% * var(--trained) / max(1,var(--targetSteps)));background:var(--blue)}
+@keyframes spin{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:no-preference){.progress strong:before{animation:spin .85s linear infinite}}
 @container style(--corpusReady:1) and (not style(--trained:var(--targetSteps))){
- .guide>span,.guide .custom{display:none!important}
- .guide:after{counter-reset:t var(--trained) g var(--targetSteps);content:"Training… Step " counter(t) " of " counter(g)}
+ .guide{display:none}
+ .progress{display:flex}
  .switch input:checked+label:last-child{background:var(--blue)}
  .switch input:checked+label:last-child:after{content:"Training…"}
 }
@@ -65366,13 +65426,31 @@ main{--test:if(style(--on:1):exp(0);else:0);--on:1}
 @container style(--test:1){.compat{display:none}form{display:block}}
 @supports (-webkit-touch-callout:none) or (-webkit-nbsp-mode:space) or (not (field-sizing:content)){
  .preset{display:block;width:100%;height:46px;font-size:16px}
- .preset-only{display:inline}
+ .preset-only:not(.switch){display:inline}
+ .preset-only.samples{display:flex;gap:3px;background:#eaf0fa;border-radius:10px;padding:4px}
+ .samples label{flex:1;text-align:center;color:var(--muted);font-size:14px;font-weight:600;white-space:nowrap;padding:9px 0;border-radius:7px}
+ .lines p{display:none;color:var(--ink);margin-top:10px;min-height:2.8em}
+ .engine{--compact:1;--rate:0.061}
+ .chart i:nth-child(n+18){display:none}
+ .preset-only.switch{display:none}
  .typed-only,.char-reader:after,.char-reader :is(#corpus,#prompt){display:none}
  .char-reader{padding-top:0;--corpusPass0:0!important;--promptPass0:0!important}
- form:has(#corpus-preset option[value='0']:checked) .corpus-output{--corpusLength:32;--corpusReady:1;--corpus0:20;--corpus1:8;--corpus2:5;--corpus3:27;--corpus4:11;--corpus5:9;--corpus6:20;--corpus7:5;--corpus8:27;--corpus9:9;--corpus10:19;--corpus11:27;--corpus12:18;--corpus13:5;--corpus14:4;--corpus15:28;--corpus16:27;--corpus17:1;--corpus18:27;--corpus19:2;--corpus20:1;--corpus21:12;--corpus22:12;--corpus23:27;--corpus24:9;--corpus25:19;--corpus26:27;--corpus27:2;--corpus28:12;--corpus29:21;--corpus30:5;--corpus31:28;--corpus32:0;--corpus33:0;--corpus34:0;--corpus35:0;--corpus36:0;--corpus37:0;--corpus38:0;--corpus39:0;--corpus40:0;--corpus41:0;--corpus42:0;--corpus43:0;--corpus44:0;--corpus45:0;--corpus46:0;--corpus47:0;--preset:0;}
-form:has(#corpus-preset option[value='1']:checked) .corpus-output{--corpusLength:32;--corpusReady:1;--corpus0:20;--corpus1:8;--corpus2:5;--corpus3:27;--corpus4:11;--corpus5:9;--corpus6:20;--corpus7:5;--corpus8:27;--corpus9:9;--corpus10:19;--corpus11:27;--corpus12:2;--corpus13:12;--corpus14:21;--corpus15:5;--corpus16:28;--corpus17:27;--corpus18:1;--corpus19:27;--corpus20:2;--corpus21:1;--corpus22:12;--corpus23:12;--corpus24:27;--corpus25:9;--corpus26:19;--corpus27:27;--corpus28:18;--corpus29:5;--corpus30:4;--corpus31:28;--corpus32:0;--corpus33:0;--corpus34:0;--corpus35:0;--corpus36:0;--corpus37:0;--corpus38:0;--corpus39:0;--corpus40:0;--corpus41:0;--corpus42:0;--corpus43:0;--corpus44:0;--corpus45:0;--corpus46:0;--corpus47:0;--preset:1;}
-form:has(#corpus-preset option[value='2']:checked) .corpus-output{--corpusLength:41;--corpusReady:1;--corpus0:23;--corpus1:5;--corpus2:27;--corpus3:12;--corpus4:15;--corpus5:22;--corpus6:5;--corpus7:27;--corpus8:3;--corpus9:1;--corpus10:20;--corpus11:19;--corpus12:31;--corpus13:27;--corpus14:23;--corpus15:5;--corpus16:27;--corpus17:12;--corpus18:15;--corpus19:22;--corpus20:5;--corpus21:27;--corpus22:4;--corpus23:15;--corpus24:7;--corpus25:19;--corpus26:31;--corpus27:27;--corpus28:23;--corpus29:5;--corpus30:27;--corpus31:12;--corpus32:15;--corpus33:22;--corpus34:5;--corpus35:27;--corpus36:3;--corpus37:1;--corpus38:20;--corpus39:19;--corpus40:31;--corpus41:0;--corpus42:0;--corpus43:0;--corpus44:0;--corpus45:0;--corpus46:0;--corpus47:0;--preset:2;}
-form:has(#corpus-preset option[value='3']:checked) .corpus-output{--corpusLength:41;--corpusReady:1;--corpus0:15;--corpus1:14;--corpus2:3;--corpus3:5;--corpus4:27;--corpus5:21;--corpus6:16;--corpus7:15;--corpus8:14;--corpus9:27;--corpus10:1;--corpus11:27;--corpus12:20;--corpus13:9;--corpus14:13;--corpus15:5;--corpus16:27;--corpus17:20;--corpus18:8;--corpus19:5;--corpus20:18;--corpus21:5;--corpus22:27;--corpus23:23;--corpus24:1;--corpus25:19;--corpus26:27;--corpus27:1;--corpus28:27;--corpus29:12;--corpus30:9;--corpus31:20;--corpus32:20;--corpus33:12;--corpus34:5;--corpus35:27;--corpus36:2;--corpus37:9;--corpus38:18;--corpus39:4;--corpus40:28;--corpus41:0;--corpus42:0;--corpus43:0;--corpus44:0;--corpus45:0;--corpus46:0;--corpus47:0;--preset:3;}
+ form:has(.line0:checked) .corpus-output{--preset:0;--corpusLength:32;--corpusReady:1;--corpus0:20;--corpus1:8;--corpus2:5;--corpus3:27;--corpus4:11;--corpus5:9;--corpus6:20;--corpus7:5;--corpus8:27;--corpus9:9;--corpus10:19;--corpus11:27;--corpus12:18;--corpus13:5;--corpus14:4;--corpus15:28;--corpus16:27;--corpus17:1;--corpus18:27;--corpus19:2;--corpus20:1;--corpus21:12;--corpus22:12;--corpus23:27;--corpus24:9;--corpus25:19;--corpus26:27;--corpus27:2;--corpus28:12;--corpus29:21;--corpus30:5;--corpus31:28;--corpus32:0;--corpus33:0;--corpus34:0;--corpus35:0;--corpus36:0;--corpus37:0;--corpus38:0;--corpus39:0;--corpus40:0;--corpus41:0;--corpus42:0;--corpus43:0;--corpus44:0;--corpus45:0;--corpus46:0;--corpus47:0;}
+form:has(.line0:checked) .prompt-output{--promptLength:8;--promptReady:1;--prompt0:20;--prompt1:8;--prompt2:5;--prompt3:27;--prompt4:11;--prompt5:9;--prompt6:20;--prompt7:5;}
+form:has(.line0:checked) .samples label[for=p0-s0]{background:white;color:var(--blue);box-shadow:0 1px 4px #25365c24}
+form:has(.line0:checked) .sample-0{display:flex}
+form:has(.line1:checked) .corpus-output{--preset:1;--corpusLength:32;--corpusReady:1;--corpus0:20;--corpus1:8;--corpus2:5;--corpus3:27;--corpus4:11;--corpus5:9;--corpus6:20;--corpus7:5;--corpus8:27;--corpus9:9;--corpus10:19;--corpus11:27;--corpus12:2;--corpus13:12;--corpus14:21;--corpus15:5;--corpus16:28;--corpus17:27;--corpus18:1;--corpus19:27;--corpus20:2;--corpus21:1;--corpus22:12;--corpus23:12;--corpus24:27;--corpus25:9;--corpus26:19;--corpus27:27;--corpus28:18;--corpus29:5;--corpus30:4;--corpus31:28;--corpus32:0;--corpus33:0;--corpus34:0;--corpus35:0;--corpus36:0;--corpus37:0;--corpus38:0;--corpus39:0;--corpus40:0;--corpus41:0;--corpus42:0;--corpus43:0;--corpus44:0;--corpus45:0;--corpus46:0;--corpus47:0;}
+form:has(.line1:checked) .prompt-output{--promptLength:8;--promptReady:1;--prompt0:20;--prompt1:8;--prompt2:5;--prompt3:27;--prompt4:11;--prompt5:9;--prompt6:20;--prompt7:5;}
+form:has(.line1:checked) .samples label[for=p1-s0]{background:white;color:var(--blue);box-shadow:0 1px 4px #25365c24}
+form:has(.line1:checked) .sample-1{display:flex}
+form:has(.line2:checked) .corpus-output{--preset:2;--corpusLength:41;--corpusReady:1;--corpus0:23;--corpus1:5;--corpus2:27;--corpus3:12;--corpus4:15;--corpus5:22;--corpus6:5;--corpus7:27;--corpus8:3;--corpus9:1;--corpus10:20;--corpus11:19;--corpus12:31;--corpus13:27;--corpus14:23;--corpus15:5;--corpus16:27;--corpus17:12;--corpus18:15;--corpus19:22;--corpus20:5;--corpus21:27;--corpus22:4;--corpus23:15;--corpus24:7;--corpus25:19;--corpus26:31;--corpus27:27;--corpus28:23;--corpus29:5;--corpus30:27;--corpus31:12;--corpus32:15;--corpus33:22;--corpus34:5;--corpus35:27;--corpus36:3;--corpus37:1;--corpus38:20;--corpus39:19;--corpus40:31;--corpus41:0;--corpus42:0;--corpus43:0;--corpus44:0;--corpus45:0;--corpus46:0;--corpus47:0;}
+form:has(.line2:checked) .prompt-output{--promptLength:7;--promptReady:1;--prompt0:23;--prompt1:5;--prompt2:27;--prompt3:12;--prompt4:15;--prompt5:22;--prompt6:5;--prompt7:0;}
+form:has(.line2:checked) .samples label[for=p2-s0]{background:white;color:var(--blue);box-shadow:0 1px 4px #25365c24}
+form:has(.line2:checked) .sample-2{display:flex}
+form:has(.line3:checked) .corpus-output{--preset:3;--corpusLength:41;--corpusReady:1;--corpus0:15;--corpus1:14;--corpus2:3;--corpus3:5;--corpus4:27;--corpus5:21;--corpus6:16;--corpus7:15;--corpus8:14;--corpus9:27;--corpus10:1;--corpus11:27;--corpus12:20;--corpus13:9;--corpus14:13;--corpus15:5;--corpus16:27;--corpus17:20;--corpus18:8;--corpus19:5;--corpus20:18;--corpus21:5;--corpus22:27;--corpus23:23;--corpus24:1;--corpus25:19;--corpus26:27;--corpus27:1;--corpus28:27;--corpus29:12;--corpus30:9;--corpus31:20;--corpus32:20;--corpus33:12;--corpus34:5;--corpus35:27;--corpus36:2;--corpus37:9;--corpus38:18;--corpus39:4;--corpus40:28;--corpus41:0;--corpus42:0;--corpus43:0;--corpus44:0;--corpus45:0;--corpus46:0;--corpus47:0;}
+form:has(.line3:checked) .prompt-output{--promptLength:4;--promptReady:1;--prompt0:15;--prompt1:14;--prompt2:3;--prompt3:5;--prompt4:0;--prompt5:0;--prompt6:0;--prompt7:0;}
+form:has(.line3:checked) .samples label[for=p3-s0]{background:white;color:var(--blue);box-shadow:0 1px 4px #25365c24}
+form:has(.line3:checked) .sample-3{display:flex}
 form:has(#prompt-preset option[value='0']:checked) .prompt-output{--promptLength:8;--promptReady:1;--prompt0:20;--prompt1:8;--prompt2:5;--prompt3:27;--prompt4:11;--prompt5:9;--prompt6:20;--prompt7:5;}
 form:has(#prompt-preset option[value='1']:checked) .prompt-output{--promptLength:6;--promptReady:1;--prompt0:1;--prompt1:27;--prompt2:2;--prompt3:1;--prompt4:12;--prompt5:12;--prompt6:0;--prompt7:0;}
 form:has(#prompt-preset option[value='2']:checked) .prompt-output{--promptLength:7;--promptReady:1;--prompt0:23;--prompt1:5;--prompt2:27;--prompt3:12;--prompt4:15;--prompt5:22;--prompt6:5;--prompt7:0;}
@@ -65380,7 +65458,7 @@ form:has(#prompt-preset option[value='3']:checked) .prompt-output{--promptLength
 form:has(#prompt-preset option[value='4']:checked) .prompt-output{--promptLength:0;--promptReady:1;--prompt0:0;--prompt1:0;--prompt2:0;--prompt3:0;--prompt4:0;--prompt5:0;--prompt6:0;--prompt7:0;}
 }
 @media(max-width:780px){
- .controls{flex-wrap:wrap}.metrics{gap:14px}.metric:first-child{padding-right:14px}
+ .controls{flex-wrap:wrap}.progress{flex:0 0 100%;max-width:none}.metrics{gap:14px}.metric:first-child{padding-right:14px}
  .intro{align-items:start;flex-wrap:wrap}.switch{width:100%}.switch label{flex:1}
  .tape b{width:calc((100% - 30px) / 16)}
  .lab{padding:18px}main{padding:22px 16px}nav>*{padding:6px 10px}
@@ -65389,7 +65467,7 @@ form:has(#prompt-preset option[value='4']:checked) .prompt-output{--promptLength
  main{padding:17px 12px 32px}.lab{padding:16px 14px;border-radius:16px}
  header{flex-wrap:wrap;gap:8px;margin-bottom:22px}.brand{font-size:25px}.mark{display:none}
  .intro{gap:6px;margin-bottom:12px}.intro p{font-size:14px}
- nav{font-size:12px}nav>*{padding:6px 8px}.tools{font-size:13px}
+ nav{font-size:12px}nav>*{padding:6px}.tools{font-size:13px}
  .row>label,.result-head>label:first-child{font-size:16px}.row>p,.temperature,.result-head span{font-size:12px}
  .switch label{min-width:0;padding:8px 4px}.switch label:last-child{min-width:118px}
  .controls{gap:10px;margin:10px 0 16px}.controls p{font-size:13px}
@@ -65406,7 +65484,7 @@ form:has(#prompt-preset option[value='4']:checked) .prompt-output{--promptLength
 <main>
 <header>
 <a class="brand" href="index.html"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Aftertype</a>
-<nav aria-label="Aftertype"><a href="index.html">Stories</a><a href="train.html">Train</a><strong aria-current="page">GPT</strong><a href="https://github.com/imranbarbhuiya/aftertype" aria-label="Source code on GitHub">Source ↗︎</a></nav>
+<nav aria-label="Aftertype"><a href="index.html">Stories</a><a href="train.html">Train</a><strong aria-current="page">GPT</strong><a href="online.html">Online</a><a href="https://github.com/imranbarbhuiya/aftertype" aria-label="Source code on GitHub">Source ↗︎</a></nav>
 </header>
 <p class="compat">This experiment needs CSS math, style queries and inline conditionals. Open it in a recent version of Chrome.</p>
 <form autocomplete="off">
@@ -65414,12 +65492,12 @@ form:has(#prompt-preset option[value='4']:checked) .prompt-output{--promptLength
 <div class="intro">
 <div><h1>Train a tiny GPT in CSS</h1>
 <p class="typed-only">Type a line, press Tab, then train from random weights.</p>
-<p class="preset-only">Choose a line to train on. To type your own, use desktop Chrome.</p></div>
+<p class="preset-only">Pick a line, then tap Train. Use desktop Chrome to type your own.</p></div>
 <div class="tools"><label>Seed <select id="seed"><option value="11">11</option><option value="0">0</option><option value="1">1</option><option value="2">2</option></select></label><button type="reset">Reset</button></div>
 </div>
 <section class="lab">
 <div class="row"><label for="corpus">Training text</label><p class="typed-only">Up to 48 characters</p></div>
-<select class="preset" id="corpus-preset" aria-label="Training text"><option value="0">The kite is red. A ball is blue.</option><option value="1">The kite is blue. A ball is red.</option><option value="2">We love cats! We love dogs! We love cats!</option><option value="3">Once upon a time there was a little bird.</option></select><div class="char-reader reader-corpus"><div class="corpus-pass1"><div class="corpus-pass2"><div class="corpus-pass3"><div class="corpus-pass4"><div class="corpus-pass5"><div class="corpus-pass6"><div class="corpus-pass7"><div class="corpus-pass8"><div class="corpus-pass9"><div class="corpus-pass10"><div class="corpus-pass11"><div class="corpus-pass12"><div class="corpus-pass13"><div class="corpus-pass14"><div class="corpus-pass15"><div class="corpus-pass16"><div class="corpus-rail"><input id="corpus" type="text" required maxlength="48" pattern="[a-zA-Z .,!']{1,48}" value="The kite is red. A ball is blue." aria-label="Training text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder=""><div class="corpus-measure"><div class="corpus-capture"><div class="corpus-output">
+<div class="preset-only samples" role="group" aria-label="Training text"><label for="p0-s0">Red kite</label><label for="p1-s0">Blue kite</label><label for="p2-s0">Pets</label><label for="p3-s0">Bird</label></div><div class="preset-only lines"><p class="sample-0">The kite is red. A ball is blue.</p><p class="sample-1">The kite is blue. A ball is red.</p><p class="sample-2">We love cats! We love dogs! We love cats!</p><p class="sample-3">Once upon a time there was a little bird.</p></div><div class="char-reader reader-corpus"><div class="corpus-pass1"><div class="corpus-pass2"><div class="corpus-pass3"><div class="corpus-pass4"><div class="corpus-pass5"><div class="corpus-pass6"><div class="corpus-pass7"><div class="corpus-pass8"><div class="corpus-pass9"><div class="corpus-pass10"><div class="corpus-pass11"><div class="corpus-pass12"><div class="corpus-pass13"><div class="corpus-pass14"><div class="corpus-pass15"><div class="corpus-pass16"><div class="corpus-rail"><input id="corpus" type="text" required maxlength="48" pattern="[a-zA-Z .,!']{1,48}" value="The kite is red. A ball is blue." aria-label="Training text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder=""><div class="corpus-measure"><div class="corpus-capture"><div class="corpus-output">
 <div class="engine">
 <div class="frame f0 loss0 loss4 loss8 loss16 loss32 back4 back8 back16 back32">
 <div class="commit4 commit8 commit16 commit32">
@@ -65487,15 +65565,16 @@ form:has(#prompt-preset option[value='4']:checked) .prompt-output{--promptLength
 <div class="commit32">
 <div class="frame f32 loss32 ">
 <div class="controls">
-<p class="guide"><span class="typed-only example">Try swapping red and blue after training.</span><span class="custom">Change the prompt to test the same weights.</span><span class="preset-only">Try the other kite story after training.</span></p>
+<div class="progress" role="status"><strong>Training</strong><i aria-hidden="true"></i></div>
+<p class="guide"><span class="typed-only example">Try swapping red and blue after training.</span><span class="custom">Change the prompt to test the same weights.</span><span class="preset-only">Picking a new line returns to step 0.</span></p>
 <p class="editing">Press Tab to read your text.</p><p class="error">Use 1–48 letters, spaces, commas, periods, apostrophes or !</p>
-<div class="switch" role="group" aria-label="Training steps"><input id="s0" type="radio" name="steps" value="0" checked><label for="s0">0</label><input id="s4" type="radio" name="steps" value="4"><label for="s4">4</label><input id="s8" type="radio" name="steps" value="8"><label for="s8">8</label><input id="s16" type="radio" name="steps" value="16"><label for="s16">16</label><input id="s32" type="radio" name="steps" value="32"><label for="s32">Train 32 steps</label></div>
+<div class="switch typed-only" role="group" aria-label="Training steps"><input id="s0" class="step0 line0" type="radio" name="steps" value="0" checked><label for="s0">0</label><input id="s4" class="step4 line0 run" type="radio" name="steps" value="4"><label for="s4">4</label><input id="s8" class="step8 line0 run" type="radio" name="steps" value="8"><label for="s8">8</label><input id="s16" class="step16 line0 run" type="radio" name="steps" value="16"><label for="s16">16</label><input id="s32" class="step32 line0 run" type="radio" name="steps" value="32"><label for="s32">Train 32 steps</label></div><div class="switch preset-only sample-0" role="group" aria-label="Training steps"><input id="p0-s0" class="step0 line0" type="radio" name="steps" value="0"><label for="p0-s0">0</label><input id="p0-s4" class="step4 line0 run" type="radio" name="steps" value="4"><label for="p0-s4">4</label><input id="p0-s8" class="step8 line0 run" type="radio" name="steps" value="8"><label for="p0-s8">8</label><input id="p0-s16" class="step16 line0 run" type="radio" name="steps" value="16"><label for="p0-s16">Train 16 steps</label></div><div class="switch preset-only sample-1" role="group" aria-label="Training steps"><input id="p1-s0" class="step0 line1" type="radio" name="steps" value="0"><label for="p1-s0">0</label><input id="p1-s4" class="step4 line1 run" type="radio" name="steps" value="4"><label for="p1-s4">4</label><input id="p1-s8" class="step8 line1 run" type="radio" name="steps" value="8"><label for="p1-s8">8</label><input id="p1-s16" class="step16 line1 run" type="radio" name="steps" value="16"><label for="p1-s16">Train 16 steps</label></div><div class="switch preset-only sample-2" role="group" aria-label="Training steps"><input id="p2-s0" class="step0 line2" type="radio" name="steps" value="0"><label for="p2-s0">0</label><input id="p2-s4" class="step4 line2 run" type="radio" name="steps" value="4"><label for="p2-s4">4</label><input id="p2-s8" class="step8 line2 run" type="radio" name="steps" value="8"><label for="p2-s8">8</label><input id="p2-s16" class="step16 line2 run" type="radio" name="steps" value="16"><label for="p2-s16">Train 16 steps</label></div><div class="switch preset-only sample-3" role="group" aria-label="Training steps"><input id="p3-s0" class="step0 line3" type="radio" name="steps" value="0"><label for="p3-s0">0</label><input id="p3-s4" class="step4 line3 run" type="radio" name="steps" value="4"><label for="p3-s4">4</label><input id="p3-s8" class="step8 line3 run" type="radio" name="steps" value="8"><label for="p3-s8">8</label><input id="p3-s16" class="step16 line3 run" type="radio" name="steps" value="16"><label for="p3-s16">Train 16 steps</label></div>
 </div>
 <div class="metrics">
 <div class="metric">
 <h2>Training loss <strong class="loss"></strong></h2>
 <div class="chart" aria-hidden="true"><i style="--step:0;--height:var(--L0)"></i><i style="--step:1;--height:var(--L1)"></i><i style="--step:2;--height:var(--L2)"></i><i style="--step:3;--height:var(--L3)"></i><i style="--step:4;--height:var(--L4)"></i><i style="--step:5;--height:var(--L5)"></i><i style="--step:6;--height:var(--L6)"></i><i style="--step:7;--height:var(--L7)"></i><i style="--step:8;--height:var(--L8)"></i><i style="--step:9;--height:var(--L9)"></i><i style="--step:10;--height:var(--L10)"></i><i style="--step:11;--height:var(--L11)"></i><i style="--step:12;--height:var(--L12)"></i><i style="--step:13;--height:var(--L13)"></i><i style="--step:14;--height:var(--L14)"></i><i style="--step:15;--height:var(--L15)"></i><i style="--step:16;--height:var(--L16)"></i><i style="--step:17;--height:var(--L17)"></i><i style="--step:18;--height:var(--L18)"></i><i style="--step:19;--height:var(--L19)"></i><i style="--step:20;--height:var(--L20)"></i><i style="--step:21;--height:var(--L21)"></i><i style="--step:22;--height:var(--L22)"></i><i style="--step:23;--height:var(--L23)"></i><i style="--step:24;--height:var(--L24)"></i><i style="--step:25;--height:var(--L25)"></i><i style="--step:26;--height:var(--L26)"></i><i style="--step:27;--height:var(--L27)"></i><i style="--step:28;--height:var(--L28)"></i><i style="--step:29;--height:var(--L29)"></i><i style="--step:30;--height:var(--L30)"></i><i style="--step:31;--height:var(--L31)"></i><i style="--step:32;--height:var(--L32)"></i></div>
-<div class="key"><span>Step 0</span><span>32</span></div>
+<div class="key"><span>Step 0</span><span class="typed-only">32</span><span class="preset-only">16</span></div>
 </div>
 <div class="metric">
 <h2>Characters predicted correctly <strong class="correct"></strong></h2>
@@ -65504,7 +65583,7 @@ form:has(#prompt-preset option[value='4']:checked) .prompt-output{--promptLength
 </div>
 </div>
 <div class="result-head"><label for="prompt">Prompt <span class="typed-only">Up to 8 characters</span></label></div>
-<select class="preset" id="prompt-preset" aria-label="Prompt"><option value="0">The kite</option><option value="1">A ball</option><option value="2">We love</option><option value="3">Once</option><option value="4">Empty</option></select><div class="char-reader reader-prompt"><div class="prompt-pass1"><div class="prompt-pass2"><div class="prompt-pass3"><div class="prompt-rail"><input id="prompt" type="text" maxlength="8" pattern="[a-zA-Z .,!']{0,8}" value="The kite" aria-label="Prompt" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder=""><div class="prompt-measure"><div class="prompt-capture"><div class="prompt-output">
+<select class="preset" id="prompt-preset" aria-label="Prompt"><option value="auto">Match training text</option><option value="0">The kite</option><option value="1">A ball</option><option value="2">We love</option><option value="3">Once</option><option value="4">Empty</option></select><div class="char-reader reader-prompt"><div class="prompt-pass1"><div class="prompt-pass2"><div class="prompt-pass3"><div class="prompt-rail"><input id="prompt" type="text" maxlength="8" pattern="[a-zA-Z .,!']{0,8}" value="The kite" aria-label="Prompt" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder=""><div class="prompt-measure"><div class="prompt-capture"><div class="prompt-output">
 <div class="readout">
 <div class="completion" aria-live="polite"><span class="echo"></span><span class="glyph"><span class="advance"><span class="glyph"><span class="advance"><span class="glyph"><span class="advance"><span class="glyph"><span class="advance"><span class="glyph"><span class="advance"><span class="glyph"><span class="advance"><span class="glyph"><span class="advance"><span class="glyph"><span class="advance"><span class="glyph"><span class="advance"><span class="glyph"><span class="advance"><span class="glyph"><span class="advance"><span class="glyph"><span class="advance"><span class="glyph"><span class="advance"><span class="glyph"><span class="advance"><span class="glyph"><span class="advance"><span class="glyph"><span class="advance"><span class="glyph"><span class="advance"><span class="glyph"><span class="advance"><span class="glyph"><span class="advance"><span class="glyph"><span class="advance"><span class="glyph"><span class="advance"><span class="glyph"><span class="advance"><span class="glyph"><span class="advance"><span class="glyph"><span class="advance"></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></span></div>
 <div class="key"><b>Prompt</b><b>24 generated characters</b><label class="temperature">Temperature <select id="temp"><option value="0">Off</option><option value="0.7">0.7</option><option value="1">1.0</option></select></label></div>
@@ -65517,7 +65596,8 @@ form:has(#prompt-preset option[value='4']:checked) .prompt-output{--promptLength
 <footer><span>1,080 parameters · 1 attention head · 8-character context</span><span>CSS only · No JavaScript or Wasm</span></footer>
 <details><summary>How does it learn?</summary>
 <p>Each character is a target. The model sees up to eight earlier characters and predicts the next one. The colored letters compare its best guesses against the training line, always using the real preceding text. Lower loss means the model gave the actual letters higher probability on average.</p>
-<p>CSS computes attention, the feed-forward layer and gradients for every weight. Each step uses Adam to update the model on the entire line. Pick a different step or edit the line to recompute from the same seed. CSS pauses every four steps so the browser can show intermediate guesses. A full run can take several seconds.</p>
+<p>CSS computes attention, the feed-forward layer and gradients for every weight. Each step uses Adam to update the model on the entire line. Pick a different step or edit the line to recompute from the same seed. CSS pauses between groups of steps so the browser can show intermediate guesses. A full run can take several seconds.</p>
+<p class="preset-only">Preset mode trains for up to 16 steps, with a learning rate of 0.061. Short runs reduce memory use. Picking a line resets the weights. The automatic prompt follows your choice.</p>
 <p>Generation starts with your prompt, then feeds the model’s own choices back in. Temperature adds repeatable sampling. Try “We love cats! We love dogs! We love cats!” with “We love” as the prompt. Compare Off and 1.0.</p>
 <p>This is a memorization experiment. It has no pretrained language knowledge. Text is lowercased, and changing the prompt alone keeps the weights fixed. Nothing is sent to a server or saved by the model.</p>
 <p class="typed-only">Use English letters, spaces, commas, periods, apostrophes and exclamation marks. An invisible font measures three characters at a time when you leave the field. If the colored letters differ from your text, try Chrome at 100% zoom.</p>

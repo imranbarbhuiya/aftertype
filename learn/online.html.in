@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; script-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Aftertype · Online learning in CSS</title>
+<style>
+{{FONT}}
+</style>
+<style>
+{{MATH}}
+</style>
+<style>
+:root{--ink:#152749;--muted:#50698c;--blue:#244bea;--line:#cddcf2;--green:#007563;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:#edf2f9;color:var(--ink);font:16px/1.42 "Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+main{max-width:965px;margin:auto;padding:30px 24px 50px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.13;letter-spacing:-1.35px}
+h2{font-size:19px;letter-spacing:-.5px}
+p{color:var(--muted)}
+a{color:var(--blue);text-decoration:none}
+a:hover{text-decoration:underline}
+button,select,summary,label{cursor:pointer;color:inherit;font:inherit}
+button{border:none;background:none;padding:5px}
+:focus-visible,input[type=radio]:focus-visible+label{outline:3px solid #6383ff;outline-offset:2px;border-radius:6px}
+header,.brand,nav,.mark,.intro,.row,.tools,.status,.key,footer,.legend{display:flex;align-items:center}
+header,.intro,.row,.status,footer,.legend{justify-content:space-between;gap:12px}
+header{margin:0 3px 32px}
+.brand{color:inherit;font-size:31px;font-weight:700;letter-spacing:-1.4px;gap:12px}
+.brand:hover{text-decoration:none}
+.mark{gap:3px;transform:skew(-12deg)}
+.mark i{width:9px;border-radius:2px;background:var(--blue);height:16px}
+.mark i:nth-child(2){height:26px}
+.mark i:last-child{height:34px}
+nav{background:#dce6f7;padding:4px;border-radius:11px;font-size:14px;font-weight:500}
+nav>*{padding:7px 15px;border-radius:8px;color:var(--muted)}
+nav strong{background:white;color:var(--blue);font-weight:600;box-shadow:0 1px 4px #25365c24}
+.intro{margin:0 3px 20px}
+.intro p{margin-top:7px}
+.tools{gap:14px;font-size:14px;color:var(--muted);white-space:nowrap}
+.tools button{color:var(--blue);font-weight:600}
+.lab{background:white;border:1px solid #b6caec;box-shadow:0 4px 0 #ccdafa;border-radius:21px;padding:24px 28px}
+.row{margin-bottom:14px}
+.row p,.status,.legend{font-size:14px}
+input[type=radio]{position:absolute;width:1px;height:1px;clip-path:inset(50%);white-space:nowrap}
+.char-reader{--left:0%;--field:100%;--editor-height:48px}
+.reader-cue{padding-top:0;--field:calc(50% - 21px)}
+.reader-target{--left:calc(50% + 21px);--field:calc(50% - 21px)}
+.reader-ask{--field:calc(50% - 21px)}
+.char-reader input,.menu{border:1px solid #a9bfe3;background:#f9fbff;border-radius:10px;padding:0 14px;color:var(--ink);z-index:2}
+.char-reader input:focus{background:white;border-color:var(--blue);outline:2px solid #d2deff;outline-offset:0}
+.char-reader input:invalid{border-color:#bb4a21}
+.pair,.menus{display:grid;grid-template-columns:1fr 42px 1fr;align-items:center}
+.pair{position:relative;color:var(--muted);margin-bottom:6px;font-size:14px}
+.pair label:last-child{grid-column:3}
+.pair::after{content:"→";position:absolute;left:calc(50% - 21px);top:calc(100% + 6px);width:42px;line-height:48px;text-align:center;font-size:21px;color:#637fa9;pointer-events:none}
+.menu,.menus,.menu-only,.bad,.recorded,.busy,.replace,.full,.uncertain,.editing,.answer,.read-wait,.held{display:none}
+.menu{height:48px;width:100%;font-size:16px}
+.status{margin:12px 0 22px;min-height:44px}
+.actions{flex-shrink:0}
+.actions label{font-size:15px;font-weight:600;color:white;background:var(--blue);border-radius:10px;min-width:146px;padding:11px 14px;text-align:center;display:block}
+.actions label:hover{background:#183dd0}
+.actions label:active{background:#122e9b}
+form:has(#teachA:checked) .teach-a,form:not(:has(#teachA:checked)) .teach-b{display:none}
+form:has(:is(#cue,#target):focus) .status p{display:none}
+form:has(:is(#cue,#target):focus) .status .editing{display:block}
+form:has(:is(#cue,#target):invalid) .status p{display:none}
+form:has(:is(#cue,#target):invalid) .status .bad{display:block;color:#aa391a}
+form:has(:is(#cue,#target):invalid) .actions{pointer-events:none;opacity:.45}
+@container style(--cueReady:1) and style(--targetReady:1){
+ @container style(--cueKnown:1){
+  .new,.actions .teach{display:none}.replace{display:inline}
+ }
+ @container style(--cueSame:1){
+  .recorded{display:inline;font-weight:600}.status p.recorded{color:var(--green)}.status .replace{display:none}
+  .status .actions label{background:var(--green)}
+  .actions{pointer-events:none}
+ }
+ @container style(--cueAllow:0){
+  .new{display:none}.uncertain{display:inline}.actions{opacity:.45;pointer-events:none}
+  @container style(--n:12){.uncertain{display:none}.full{display:inline}}
+ }
+}
+@container style(--pending:1){
+ .status p,.status .actions span{display:none!important}
+ .status .busy,.status .actions .busy{display:inline!important}
+ .actions{pointer-events:none}
+}
+.readback{padding:19px 0;border-block:1px solid var(--line)}
+.readback .row{margin-bottom:11px}
+.readback .row label{font-size:19px;font-weight:600;letter-spacing:-.5px}
+.reply{min-height:86px;display:flex;align-items:center;font:clamp(29px,3.2vw,38px)/1.2 Georgia,"Times New Roman",serif;letter-spacing:-.7px;padding:15px 0 6px;overflow-wrap:anywhere}
+.ask,.askLetter,.cueLetter{white-space:break-spaces}
+.ask{text-transform:capitalize}
+.askLetter,.cueLetter{color:var(--blue)}
+.empty,.read-wait{font:16px/1.42 "Helvetica Neue",Arial,sans-serif;letter-spacing:0;color:var(--muted)}
+@counter-style letter{system:fixed 0;symbols:"" {{SYMBOLS}};suffix:""}
+{{SPELL}}
+@container style(--askKnown:1){.answer{display:inline}.empty{display:none}}
+@container not style(--askReady:1){.read-wait{display:inline}.empty,.answer{display:none}}
+form:has(#ask:invalid) .read-wait{color:#aa391a;font-size:0}
+form:has(#ask:invalid) .read-wait:after{content:"Use 1–8 letters, spaces or . , ! '";font-size:15px}
+@container style(--n:0){.empty:after{content:" Teach the first pair above."}}
+.inside{display:grid;grid-template-columns:1fr 1.2fr;gap:25px;align-items:center;padding-top:20px}
+.inside p{font-size:14px;margin:6px 0}
+.grid{display:grid;grid-template-columns:repeat({{COLS}},1fr);gap:2px}
+.grid i{height:11px;background:color-mix(in srgb,#e5ecf8,if(style(--positive:1):#234df0;else:#e67636) clamp(0%,calc(abs(var(--v))*800%),100%));--positive:max(0,sign(var(--v)))}
+@property --positive{syntax:"<integer>";inherits:true;initial-value:0}
+.key{gap:12px;justify-content:flex-end;font-size:12px;color:var(--muted);margin-top:6px}
+.key b{display:flex;align-items:center;gap:5px;font-weight:400}
+.key b:before{content:"";width:8px;height:8px;border-radius:2px;background:#e67636}
+.key b+b:before{background:#234df0}
+.count{font-size:15px;font-weight:600;letter-spacing:-.2px}
+.count:before{counter-reset:total var(--n);content:counter(total) " / 12 names"}
+footer{font-size:13px;color:var(--muted);margin:18px 4px;flex-wrap:wrap}
+details{padding:14px 4px;border-top:1px solid var(--line)}
+summary{font-size:15px;font-weight:600;color:#204aa9}
+details p{margin:10px 0;font-size:15px;max-width:78ch}
+.compat{padding:10px 0}
+form{display:none}
+@property --test{syntax:"<number>";inherits:true;initial-value:0}
+main{--test:if(style(--on:1):sin(90deg);else:0);--on:1}
+@supports (timeline-scope:--t) and (animation-timeline:--t){
+ @container style(--test:1){.compat{display:none}form{display:block}}
+}
+@supports (-webkit-touch-callout:none) or (-webkit-nbsp-mode:space) or (not (field-sizing:content)){
+ .typed,.char-reader :is(#cue,#target,#ask){display:none}
+ .menu{display:block}.menus{display:grid}.menu-only{display:inline}
+ .menus .menu:last-child{grid-column:3}
+ .char-reader{padding-top:0;--cuePass0:0!important;--targetPass0:0!important;--askPass0:0!important}
+ {{MENUS}}
+}
+@media(max-width:740px){
+ main{padding:20px 14px 30px}.brand{font-size:25px}.mark{display:none}
+ header{flex-wrap:wrap;gap:8px;margin-bottom:22px}.intro{flex-wrap:wrap;gap:5px;margin-bottom:14px}
+ nav>*{padding:6px 9px;font-size:13px}.lab{padding:18px 15px;border-radius:17px}
+ .intro p{font-size:14px}.tools{font-size:13px}.row{margin-bottom:10px}
+ .inside{grid-template-columns:1fr;gap:10px}.inside p{margin:5px 0 0}
+ .reader-ask{--field:100%}.status{gap:8px;margin-bottom:14px}.status p{font-size:13px}
+ .actions label{min-width:105px;padding:12px 10px;font-size:14px}
+ .readback{padding:14px 0}.reply{min-height:74px;padding:11px 0 3px}
+ .row p{font-size:13px}.grid i{height:9px}
+}
+@media(max-width:440px){
+ nav>*{font-size:12px;padding:6px}.intro{position:relative}
+ .intro h1{font-size:clamp(21px,6.4vw,26px)}.tools{position:absolute;top:0;right:0;gap:3px}
+ .tools span{display:none}.count{font-size:14px}.pair{font-size:13px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<a class="brand" href="index.html"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Aftertype</a>
+<nav aria-label="Aftertype"><a href="index.html">Stories</a><a href="char.html">GPT</a><strong aria-current="page">Online</strong><a href="https://github.com/imranbarbhuiya/aftertype" aria-label="Source code on GitHub">Source ↗︎</a></nav>
+</header>
+<p class="compat">This experiment needs CSS view timelines, math and style queries. Try a recent desktop Chrome.</p>
+<form autocomplete="off">
+<input type="submit" hidden disabled>
+<input type="radio" id="empty" name="step" checked hidden>
+<div class="intro"><div><h1>Teach it one pair at a time</h1>
+<p>Teach Lily → kite, then Max → ball. Does it still remember Lily?</p></div>
+<div class="tools"><span>Current tab only</span><button type="reset">Reset</button></div></div>
+<section class="lab">
+<div class="row"><h2>Teach</h2><p class="typed">Up to 8 characters each</p><p class="menu-only">Pick any combination</p></div>
+<div class="pair"><label for="cue">Name</label><label for="target">Object</label></div>
+<div class="menus">{{CUE_MENU}}{{TARGET_MENU}}</div>
+{{CUE}}{{TARGET}}
+<div class="scope"><div class="memory"><div class="meter"><div class="pulse"><div class="clock"><div class="cue-math">
+{{MARKERS}}
+<div class="status">
+<p class="new">New name. Teach the model to remember this pair.</p>
+<p class="replace">Currently <span class="cueLetter"></span>. Update the answer for this name.</p>
+<p class="recorded">This pair is in memory. Try another name.</p>
+<p class="uncertain">Too close to another name. Try a different one.</p>
+<p class="full">Memory full. Update a known name or reset.</p>
+<p class="editing">Finish editing, then choose Teach.</p><p class="bad">Use 1–8 letters, spaces or . , ! '</p>
+<p class="busy">Updating the weights…</p>
+<div class="actions">{{ACTIONS}}</div>
+</div>
+<div class="readback">
+<div class="row"><label for="ask">Ask about</label><p>Change this name to test recall.</p></div>
+{{ASK_MENU}}{{ASK}}
+<div class="ask-math">
+<div class="reply" aria-live="polite"><span class="empty">I don’t know yet.</span><span class="answer"><span class="ask"></span> → <span class="askLetter"></span></span><span class="read-wait">Press Tab to read this name.</span></div>
+</div>{{ASK_END}}
+</div>
+<section class="inside">
+<div><div class="row"><h2>176 weights</h2><div class="count"></div></div>
+<p>Each row predicts one letter of the object. Teaching changes the weights. Asking leaves them alone.</p></div>
+<div><div class="grid" aria-hidden="true">{{GRID}}</div><div class="key"><b>Negative</b><b>Positive</b></div></div>
+</section>
+</div></div></div></div></div></div>
+{{TARGET_END}}{{CUE_END}}
+</section>
+<footer><span>Reset or reload to forget everything.</span><span>CSS only · No JavaScript or Wasm</span></footer>
+<details><summary>How does it remember?</summary>
+<p>This small neural network learns up to 12 associations in the open page. A fixed layer turns a name into 22 numbers. Eight learned rows predict the eight character positions of the answer. Uppercase and lowercase share a character ID.</p>
+<p>Teaching adjusts the weights using the prediction error. A second matrix tracks which directions are already in use, so a new lesson mostly changes the unused ones. Changing an answer reuses the old direction. Similar names and rounding can still cause mistakes.</p>
+<p>Normally CSS values flow from parents to children. Here each number positions an invisible marker. Its view timeline drives a CSS animation on an ancestor, feeding the stored number back into the next update. A short pulse freezes each update while CSS transfers it. The page keeps numeric state without a log of previous lessons.</p>
+<p class="typed">Enter English letters, spaces, commas, periods, straight apostrophes or exclamation marks. An invisible font measures the text after you leave the field.</p>
+<p class="menu-only">Safari uses menus for the input. To type your own pairs, use desktop Chrome.</p>
+</details>
+</form>
+</main>
+</body>
+</html>

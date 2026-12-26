@@ -1,4 +1,4 @@
-"""Read two native text fields as sequences of base-32 IDs without scripts."""
+"""Read native text fields as sequences of base-32 IDs without scripts."""
 
 from base64 import b64encode
 from html import escape
@@ -83,15 +83,17 @@ def _phases(capacity):
     return range(1, (capacity + GROUP - 1) // GROUP + 1)
 
 
-def field(name, capacity, default, label, minimum=1):
+def field(name, capacity, default, label, minimum=1, *, capacities=CAPACITIES):
     """Wrap downstream markup in a reader.
 
     A completed corpus exposes --corpusReady:1, --corpusLength and the
     left-aligned IDs --corpus0 through --corpus47. The prompt has its own
     set of properties. Unused positions on the right are zero.
     """
-    if CAPACITIES.get(name) != capacity or not 0 <= minimum <= capacity:
-        raise ValueError("Expected corpus (48) or prompt (8) and a valid minimum")
+    if capacities.get(name) != capacity or not 0 <= minimum <= capacity <= max(
+        CAPACITIES.values()
+    ):
+        raise ValueError("Invalid text reader name, capacity or minimum")
     allowed = ALPHABET + ascii_lowercase.upper()
     if not minimum <= len(default) <= capacity or any(
         c not in allowed for c in default
@@ -185,7 +187,9 @@ def _rules(name, capacity):
     yield f"@container style({phase}:0){{{capture}{{transition:none}}}}"
 
 
-def css():
+def css(capacities=CAPACITIES, *, box="left:0;width:100%;"):
+    fields = ",".join(f"#{name}" for name in capacities)
+    outputs = ",".join(f".{name}-output" for name in capacities)
     return "\n".join(
         [
             f'@font-face{{font-family:CharMeter;src:url(data:font/ttf;base64,{_font()}) format("truetype")}}',
@@ -198,14 +202,14 @@ def css():
                 "overflow:hidden;opacity:0;pointer-events:none}"
             ),
             (
-                ".char-reader :is(#corpus,#prompt){position:absolute;top:0;left:0;width:100%;"
+                f".char-reader :is({fields}){{position:absolute;top:0;{box}"
                 "box-sizing:border-box;height:var(--editor-height,48px);margin:0;display:block;"
                 "appearance:none;cursor:text;white-space:pre;font:16px/1.4 Arial,sans-serif}"
             ),
-            '.corpus-output,.prompt-output{font:16px/1.4 "Helvetica Neue",Arial,sans-serif}',
+            f'{outputs}{{font:16px/1.4 "Helvetica Neue",Arial,sans-serif}}',
             *(
                 rule
-                for name, capacity in CAPACITIES.items()
+                for name, capacity in capacities.items()
                 for rule in _rules(name, capacity)
             ),
         ]

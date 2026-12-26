@@ -1,8 +1,26 @@
 # Aftertype
 
-**[Write a story](https://aftertype.parbez.me/) · [Train a character GPT](https://aftertype.parbez.me/char) · [Train on names](https://aftertype.parbez.me/train) · [Lite](https://aftertype.parbez.me/lite) · [Earlier attempts](https://aftertype.parbez.me/attempts)**
+**[Write a story](https://aftertype.parbez.me/) · [Teach one pair at a time](https://aftertype.parbez.me/online) · [Train a character GPT](https://aftertype.parbez.me/char) · [Train on names](https://aftertype.parbez.me/train) · [Lite](https://aftertype.parbez.me/lite) · [Earlier attempts](https://aftertype.parbez.me/attempts)**
 
 Aftertype runs trained language models in the browser’s CSS engine. In desktop Chrome, type an opening in the text field and press Tab. CSS computes attention, next-token probabilities and a new draw for each generated word or period. Each demo is a single HTML file you can open offline. There’s no JavaScript, WebAssembly, inference server or separate download for the weights.
+
+## Can CSS remember a lesson after you replace the text?
+
+Open [Online learning](https://aftertype.parbez.me/online) or save [online.html](online.html) and disconnect. Here “online” means the model learns one example at a time. It’s a small associative network, separate from the character GPT.
+
+1. Teach **Lily → kite**. Leave **Ask about** set to Lily.
+2. Replace both training fields with **Max → ball** and teach again. The answer for Lily should still be **kite**.
+3. Change **Ask about** to Max. Update Lily’s object to **sun**. Max should still have the ball. Ask about Lily again to check the correction.
+
+Desktop Chrome accepts up to eight characters in each field. Leave a field to read it. Safari lets you pair any of the names and objects in the menus. The page can learn up to **12 names** and still accept corrections when full. Similar internal representations and rounding can cause mistakes. Reset or reload to clear the model.
+
+### Where does the memory live?
+
+The [network](learn/online_model.py) maps the name to 22 fixed sine features. Eight rows of 22 learned weights predict the object, one character per row. Each lesson adjusts the **176 weights** using the prediction error. A symmetric matrix tracks which directions have already been used so that new lessons interfere less with old ones. A correction reuses the existing direction. The model never needs to replay old examples.
+
+The [stylesheet](learn/online_css.py) represents each of 430 numbers with the position of an invisible marker. That covers the weights, 253 entries of the symmetric matrix and a count. Each marker’s CSS view timeline drives an animation on an ancestor, feeding the value back into the next calculation. Delayed transitions hold the old values steady while CSS computes and commits one update. The colored grid shows the actual weights.
+
+In offline Chrome 159 with scripts disabled, [the browser check](verify_online.cjs) compared 17 updates against NumPy and got all 30 recall checks right, including after four corrections at capacity. The largest absolute weight difference was 0.00073. This checks a specific sequence of lessons. It doesn’t guarantee perfect recall for arbitrary inputs.
 
 ## Can CSS train a GPT on a sentence you type?
 
@@ -19,12 +37,14 @@ On an Apple M3 Mac, a run from step 0 to step 32 took about six seconds in an al
 
 The [input reader](learn/char_input.py) builds an invisible OpenType font. When you leave a field, a sequence of font features selects three characters at a time. Their combined width encodes three base-32 digits. CSS measures the width in units of a reference glyph, extracts the IDs with `round()` and `mod()`, and holds each group using delayed transitions. The training line and the prompt have separate readers. Editing the prompt leaves the training weights alone.
 
-The limit is 48 training characters and eight prompt characters. English letters are folded to lowercase. Spaces, periods, commas, straight apostrophes and exclamation marks have their own IDs. Zero is reserved for padding. If the colored letters disagree with what you typed, try Chrome at 100% zoom. Safari offers preset lines and prompts because WebKit has trouble retaining successive font measurements. Those menus supply character IDs and use the same training rules.
+The limit is 48 training characters and eight prompt characters. English letters are folded to lowercase. Spaces, periods, commas, straight apostrophes and exclamation marks have their own IDs. Zero is reserved for padding. If the colored letters disagree with what you typed, try Chrome at 100% zoom.
+
+Safari offers preset lines and prompts because WebKit has trouble retaining successive font measurements. Choosing **Red kite**, **Blue kite**, **Pets** or **Bird** returns to step zero. The prompt follows the line unless you choose one manually. Tap **Train 16 steps** to begin. The training indicator appears before the first batch, and the progress bar advances as batches finish.
 
 ### What runs on the page?
 
 - The [builder](build_char_gpt.py) embeds four reproducible random starting vectors. Each character in the line becomes a next-character prediction task. Up to eight earlier characters feed a single attention head with learned relative keys, followed by a 16-unit feed-forward layer. The block uses residual connections, RMS normalization and SiLU.
-- The [compiler](learn/char_css.py) emits both the forward formulas and their derivatives. CSS evaluates mean cross-entropy on the non-padding targets, adds the gradients from all the examples and applies full-batch Adam with a learning rate of 0.055. Nested elements pass the updated weights and moments to the next step. Short CSS delays every four steps give the browser a chance to paint intermediate predictions.
+- The [compiler](learn/char_css.py) emits both the forward formulas and their derivatives. CSS evaluates mean cross-entropy on the non-padding targets, adds the gradients from all the examples and applies full-batch Adam. Nested elements pass the updated weights and moments to the next step. Desktop Chrome runs up to 32 steps at a learning rate of 0.055 and pauses every four steps to show progress. Preset mode limits the work to 16 steps at 0.061 and pauses every two steps.
 - A separate chain of 24 elements runs the trained model. Each element shifts its chosen character into the next eight-character window. Temperature Off takes the largest logit. Sampling uses a fixed random sequence and keeps characters with more than 5% of the most likely character’s probability.
 - Chrome 159 with scripts and networking disabled matched all 288 generated character IDs in twelve checks against [NumPy](learn/char_model.py). The largest absolute weight difference over those runs was 0.000267. Comparing gradients at the browser’s own weights gave a maximum absolute difference below 0.000046. The [numerical tests](test_char_gpt.py) also check every parameter against finite differences.
 
@@ -744,6 +764,16 @@ This is a word completer. It can invent spellings and has no sentence context. T
 ## Build and verify
 
 Python is only used for training, compilation and reference checks. Run these commands from the repository root with uv installed. The supplied checkpoints are sufficient to build the model demos. The [archive](attempts.html) and [original prototype](first.html) are static files.
+
+### Online learning
+
+```sh
+uv run --python 3.13 build_online.py
+uv run --python 3.13 test_online.py
+node verify_online.cjs
+```
+
+The browser test needs Chrome and Playwright. Set `PLAYWRIGHT_PATH` to the installed package if necessary. It also checks that reading leaves the weights untouched, a thirteenth name is refused and Reset restores the initial state.
 
 ### Character GPT
 
