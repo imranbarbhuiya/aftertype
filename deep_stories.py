@@ -63,6 +63,13 @@ def block(p, h, tokens, i, heads=None, last_only=False):
     return h, weights[:, :, -1, :].transpose(0, 2, 1)
 
 
+def summarize(p, h, x):
+    if "topic" in p:
+        summary = (p["topic"][x] * (x != PAD)[..., None]).sum(1)
+        h = h + norm(summary) @ p["project"]
+    return norm(h)
+
+
 def readout(p, output, x):
     scores = output @ p["read"] + p["bias"]
     if "gate" in p:
@@ -72,15 +79,20 @@ def readout(p, output, x):
             seen[np.arange(len(x))[:, None], x[:, -size:]] = True
             change = seen[:, 3:] * p[key]
             if key == "recall":
+                if "distant" in p and x.shape[1] > CONTEXT:
+                    older = np.zeros_like(seen)
+                    older[np.arange(len(x))[:, None], x[:, :-CONTEXT]] = True
+                    change += (older & ~seen)[:, 3:] * p["distant"]
                 change *= gate[:, None]
             scores[:, 3:] += change
     return softmax(scores, 1)
 
 
 def forward(p, x, heads=None):
-    low, local = block(p, p["embed"][x], x, 0)
-    high, upper = block(p, low, x, 1, heads, last_only=True)
-    probs = readout(p, norm(high[:, 0]), x)
+    recent = x[:, -CONTEXT:]
+    low, local = block(p, p["embed"][recent], recent, 0)
+    high, upper = block(p, low, recent, 1, heads, last_only=True)
+    probs = readout(p, summarize(p, high[:, 0], x), x)
     return probs, upper, local
 
 
@@ -98,18 +110,29 @@ def predict(
     limit=LIMIT,
     fewer_names=True,
     stronger_repeats=True,
+    context=CONTEXT,
+    max_chars=MAX_CHARS,
 ):
     # Keep the opening distribution unchanged. After each draw, remember
     # the two tokens preceding the latest occurrence of each generated ID.
     names = {i for i, w in enumerate(words) if w in NAMES} if fewer_names else set()
     last_pair = {}
+    previous, opening = {}, {}
+    history = "topic" in p
 
     def adjust(scores, ids):
         if reduce and stronger_repeats:
+            if history:
+                if not last_pair:
+                    # The first call follows the first draw. Exclude that draw
+                    # and skip the first two prompt tokens without a full pair.
+                    for i in range(2, len(ids) - 1):
+                        opening[ids[i]] = tuple(ids[i - 2 : i])
+                previous[ids[-1]] = last_pair.get(ids[-1])
             last_pair[ids[-1]] = tuple(ids[-3:-1])
             suffix = tuple(ids[-2:])
-            for word, pair in last_pair.items():
-                if pair == suffix:
+            for word in last_pair.keys() | opening.keys():
+                if suffix in (last_pair.get(word), previous.get(word), opening.get(word)):
                     scores[word] *= np.exp(-TRIPLE_COST)
         if names and words[ids[-1]] not in INTRODUCTIONS and not names.isdisjoint(ids):
             scores[list(names.difference(ids))] *= np.exp(-NAME_COST)
@@ -119,21 +142,24 @@ def predict(
         words,
         prompt,
         rank,
-        context=CONTEXT,
+        context=context,
         temperature=temperature,
         seed=seed,
         reduce=reduce,
         sentences=sentences,
         limit=limit,
-        max_chars=MAX_CHARS,
+        max_chars=max_chars,
         lengths=(1, 2, 4, 8),
         adjust=adjust,
     )
 
 
-def batches(p, rows, valid, stride=48):
+def batches(p, rows, valid, stride=48, *, window=None):
     """Reuse overlapping states. Score each target with exactly 31 tokens of left overlap."""
-    ids = np.concatenate((rows[0, :-1], rows[:, -1], np.zeros(stride, dtype=rows.dtype)))
+    window = window or rows.shape[1] - 1
+    ids = np.concatenate(
+        (rows[0, -CONTEXT - 1 : -1], rows[:, -1], np.zeros(stride, dtype=rows.dtype))
+    )
     all_windows = np.lib.stride_tricks.sliding_window_view(ids, CONTEXT - 1 + stride)[::stride]
     for offset in range(0, len(rows), stride * 24):
         selected = valid[
@@ -145,8 +171,10 @@ def batches(p, rows, valid, stride=48):
         low, _ = block(p, p["embed"][x], x, 0)
         high, _ = block(p, low, x, 1)
         seq, pos = np.divmod(selected - offset, stride)
-        output = norm(high[seq, pos + CONTEXT - 1])
-        yield rows[selected], readout(p, output, rows[selected, :-1])
+        batch = rows[selected]
+        x = batch[:, -window - 1 : -1]
+        output = summarize(p, high[seq, pos + CONTEXT - 1], x)
+        yield batch, readout(p, output, x)
 
 
 def evaluate(data, text):

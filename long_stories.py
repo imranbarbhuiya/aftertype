@@ -35,14 +35,14 @@ def passages(text, words):
             yield tuple(PERIOD if w[0] in ".!?" else vocab.get(w, UNKNOWN) for w in parts)
 
 
-def examples(text, words, count):
+def examples(text, words, count, context=CONTEXT):
     # Separate stories with enough left padding to keep windows independent.
     # Keep unknown inputs but never teach the model to emit the unknown ID.
     chunks = []
     for ids in islice(passages(text, words), count):
-        chunks.append(np.asarray((PAD,) * (CONTEXT - 1) + ids, dtype=np.int16))
+        chunks.append(np.asarray((PAD,) * (context - 1) + ids, dtype=np.int16))
     tokens = np.concatenate(chunks)
-    rows = np.lib.stride_tricks.sliding_window_view(tokens, CONTEXT + 1)
+    rows = np.lib.stride_tricks.sliding_window_view(tokens, context + 1)
     valid = (rows[:, -2] != PAD) & (rows[:, -1] != PAD) & (rows[:, -1] != UNKNOWN)
     return rows, np.flatnonzero(valid)
 

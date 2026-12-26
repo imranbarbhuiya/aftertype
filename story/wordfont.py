@@ -1,4 +1,4 @@
-"""Measure pairs of tokens in one native input using OpenType stylistic sets."""
+"""Measure pairs of tokens in one native input using OpenType features."""
 
 from io import BytesIO
 from string import ascii_lowercase
@@ -10,19 +10,25 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 from story import VOCAB as BASE
 
 CALIBRATION = BASE
+TRIM = 30  # Limit each lookup's lookahead, even for the oldest pair.
 
 
 def passes(context):
-    """OpenType provides twenty stylistic sets, each reading two token IDs."""
-    if context < 2 or context > 40 or context % 2:
-        raise ValueError("Expected an even token count from 2 to 40")
+    """Read two token IDs per pass."""
+    if context < 2 or context > 128 or context % 2:
+        raise ValueError("Expected an even token count from 2 to 128")
     return range(1, context // 2 + 1)
+
+
+def feature(phase):
+    """Continue past the twenty stylistic sets with character variants."""
+    return f"ss{phase:02d}" if phase <= 20 else f"cv{phase - 20:02d}"
 
 
 def build_font(tokens: list[str], context=8) -> bytes:
     """Measure (previous * BASE + current) / BASE ch, after skipping trailing tokens.
 
-    Each successive stylistic set skips two more trailing tokens, starting at
+    Each successive feature skips two more trailing tokens, starting at
     zero for ss01. Spaces and commas separate words. Periods count as one
     token. Each missing token reads as zero.
     """
@@ -83,14 +89,17 @@ def build_font(tokens: list[str], context=8) -> bytes:
         "lookup Join { sub space by NULL; sub discard by NULL; } Join;",
         "} ccmp;",
     ]
-    for skip in offsets:
-        # Scan left to right. Keep a token only when enough tokens follow it.
-        if skip:
-            later = " @token" * skip
-            rules.append(
-                f"lookup Trim{skip} {{ ignore sub @token'{later}; "
-                f"sub @token' by discard; }} Trim{skip};"
-            )
+    # Scan left to right. Keep a token only when enough tokens follow it.
+    # Compose long skips from distinct lookups. Reusing a lookup twice in
+    # one feature can cause the shaper to apply it only once.
+    for skip in offsets[1:]:
+        if skip > TRIM and skip % TRIM:
+            continue
+        later = " @token" * min(skip, TRIM)
+        rules.append(
+            f"lookup Trim{skip} {{ ignore sub @token'{later}; "
+            f"sub @token' by discard; }} Trim{skip};"
+        )
     rules.extend(
         [
             "lookup Older { sub @token' @token @token by discard; } Older;",
@@ -103,8 +112,11 @@ def build_font(tokens: list[str], context=8) -> bytes:
         ]
     )
     for i, skip in enumerate(offsets, 1):
-        tag = f"ss{i:02d}"
-        trim = f"lookup Trim{skip};" if skip else ""
+        tag = feature(i)
+        chunks = list(range(TRIM, skip + 1, TRIM))
+        if skip % TRIM:
+            chunks.append(skip % TRIM)
+        trim = " ".join(f"lookup Trim{chunk};" for chunk in chunks)
         rules.append(
             f"feature {tag} {{ {trim} lookup Older; lookup Previous; "
             f"lookup Expand; lookup Blocks; lookup Units; }} {tag};"

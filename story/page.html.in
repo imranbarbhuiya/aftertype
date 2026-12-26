@@ -151,7 +151,7 @@ footer span:last-child::before{content:"";display:inline-block;width:7px;height:
 <main>
 <header>
   <h1 class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Aftertype</h1>
-  <nav aria-label="Aftertype">{{STORIES_LINK}}<a href="attempts.html">Attempts</a></nav>
+  <nav aria-label="Aftertype">{{STORIES_LINK}}<a href="attempts.html">Attempts</a>{{SOURCE_LINK}}</nav>
 </header>
 <div class="workbench">
   <div class="scanner">

@@ -3,7 +3,7 @@
 import math
 
 from network_css import maximum, readout, total, weighted
-from story import PAD, UNKNOWN, VOCAB, sampling
+from story import PAD, UNKNOWN, VOCAB, memory_css, sampling
 from story.depth import (
     CONTEXT,
     DEPTH,
@@ -45,7 +45,8 @@ def inputs(weights, words):
         norm = math.sqrt(math.fsum(x * x for x in row) / WIDTH + EPS)
         fields = [f"--emb{j}:{v:.10g};" for j, v in enumerate(row)]
         if "gate" in weights and i >= 3:
-            fields.append(f"--seen{i}:var(--length);")
+            stamp = "clock" if "topic" in weights else "length"
+            fields.append(f"--seen{i}:var(--{stamp});")
         if words[i] in NAMES:
             fields.append("--hasName:1;")
         fields.append(f"--intro:{int(words[i] in INTRODUCTIONS)};")
@@ -84,6 +85,9 @@ def network(weights, words, rules, declare, typed, local):
     """Use the same code for prompt priming and the autoregressive loop."""
     cache(rules, typed)
     rules.extend(inputs(weights, words))
+    memory = "topic" in weights
+    if memory:
+        memory_css.cache(weights, words, rules, typed, local)
     # Keep the opening probabilities unchanged. Later draws can discourage
     # a new name once the story has a character. Let explicit introductions through.
     rules.append("main:has(#names:checked){--fewer:1}")
@@ -92,10 +96,11 @@ def network(weights, words, rules, declare, typed, local):
         + str(NAME_COST)
         + ")}"
     )
-    for i in sampling.EMIT:
-        rules.append(
-            f"@container style(--remember:{i}){{.advance{{--prevTwo{i}:var(--old30);--prevOne{i}:var(--old31)}}}}"
-        )
+    if not memory:
+        for i in sampling.EMIT:
+            rules.append(
+                f"@container style(--remember:{i}){{.advance{{--prevTwo{i}:var(--old30);--prevOne{i}:var(--old31)}}}}"
+            )
 
     rules.append(".step{" + "".join(f"--old{i}:var(--c{i});" for i in range(1, CONTEXT)) + "}")
     rules.append("@container not style(--token:0){.project,.step{")
@@ -165,7 +170,9 @@ def network(weights, words, rules, declare, typed, local):
         linear(f"up{layer}", f"normal{layer}_", WIDTH, f"hidden{layer}_", relu=True)
         linear(f"down{layer}", f"hidden{layer}_", HIDDEN, f"out{layer}_", residual=base)
 
-    normalize("out1_", "final")
+    if memory:
+        memory_css.summarize(weights, var, linear)
+    normalize("combined" if memory else "out1_", "final")
     if "gate" in weights:
         gate = weighted([f"final{j}" for j in range(WIDTH)], weights["gate"]["values"])
         # 1 + tanh(x) via the logistic function. Bound exp() away from overflow.
@@ -179,14 +186,22 @@ def network(weights, words, rules, declare, typed, local):
             diff = (
                 f"abs(var(--prevOne{i},-1) - var(--c31)) + abs(var(--prevTwo{i},-1) - var(--c30))"
             )
-            change += f" - sign(var(--penalty,0)) * {TRIPLE_COST} * (1 - sign({diff}))"
+            active = "sign(var(--penalty,0))"
+            if memory:
+                active, diff = "var(--checkPair,0)", memory_css.pair_difference(i)
+            change += f" - {active} * {TRIPLE_COST} * (1 - sign({diff}))"
         if words[i] in NAMES:
             change += f" - var(--nameCost,0) * (1 - sign(var(--seen{i},0)))"
         if "gate" in weights and i >= 3:
             age = f"var(--length) - var(--seen{i},-100)"
             recall = weights["recall"]["values"][i - 3]
             recent = weights["recent"]["values"][i - 3]
-            change += f" + var(--boost) * {recall} * clamp(0,{CONTEXT} - ({age}),1) + {recent} * clamp(0,4 - ({age}),1)"
+            if memory:
+                age = f"var(--clock) - var(--seen{i},-128)"
+                change += memory_css.recall(weights, i, age)
+            else:
+                change += f" + var(--boost) * {recall} * clamp(0,{CONTEXT} - ({age}),1)"
+            change += f" + {recent} * clamp(0,4 - ({age}),1)"
         var(f"z{i}", f"calc({bias} + ({expr}) * {scale:.10g}{change})")
     valid = [i for i in range(VOCAB) if i not in (PAD, UNKNOWN)]
     readout(rules, declare, VOCAB, valid, 3, sampling)

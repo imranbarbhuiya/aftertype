@@ -1,0 +1,111 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["numpy==2.5.5"]
+# ///
+"""Compare learned 128-token memory, the same model limited to 32, and the previous model."""
+
+import argparse
+
+import numpy as np
+
+import checkpoint
+import deep_stories
+import stories
+from long_stories import TEST_STORIES, examples
+from sentence.data import corpus
+from story import PERIOD
+from story.depth import CONTEXT, DEFAULT_SEED
+from story.memory import HISTORY, MAX_CHARS, load
+from story.sampling import TEMPERATURES
+
+__all__ = ["load", "predict", "tokenize"]
+
+
+def tokenize(words, prompt):
+    return stories.tokenize(words, prompt, context=HISTORY, max_chars=MAX_CHARS)
+
+
+def predict(p, words, prompt, rank=None, heads=None, *, memory=True, **options):
+    return deep_stories.predict(
+        p,
+        words,
+        prompt,
+        rank,
+        heads,
+        context=HISTORY if memory else CONTEXT,
+        max_chars=MAX_CHARS,
+        **options,
+    )
+
+
+def distance(rows):
+    """One-based distance to the last matching word. Zero means absent or punctuation."""
+    match = (rows[:, :-1] == rows[:, -1:]) & (rows[:, -1:] >= 3)
+    return np.where(match.any(1), 1 + match[:, ::-1].argmax(1), 0)
+
+
+def evaluate(text, count=TEST_STORIES):
+    data = load()
+    baseline = deep_stories.load()
+    if baseline["words"] != data["words"]:
+        raise ValueError("Models must share a vocabulary")
+    rows, valid = examples(text, data["words"], count, HISTORY)
+    age = distance(rows[valid])
+    groups = {
+        "All": age >= 0,
+        "33–128": age > CONTEXT,
+        "1–32": (age > 0) & (age <= CONTEXT),
+        "Other": age == 0,
+    }
+    for name, source, window in (
+        ("Two blocks", baseline, CONTEXT),
+        ("Memory 32", data, CONTEXT),
+        ("Memory 128", data, HISTORY),
+    ):
+        p = checkpoint.decode(source["weights"])
+        hits, losses = [], []
+        for batch, y in deep_stories.batches(p, rows, valid, window=window):
+            truth = batch[:, -1]
+            hits.append(y.argmax(1) == truth)
+            losses.append(-np.log(y[np.arange(len(batch)), truth]))
+        hit, loss = np.concatenate(hits), np.concatenate(losses)
+        for label, mask in groups.items():
+            print(
+                f"{name} {label}  {hit[mask].sum():,}/{mask.sum():,} "
+                f"({hit[mask].mean():.3%}) perplexity {np.exp(loss[mask].mean()):.4f}",
+                flush=True,
+            )
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--evaluate", action="store_true")
+    parser.add_argument("--corpus")
+    parser.add_argument("--short", action="store_true", help="Limit memory to the latest 32 tokens")
+    parser.add_argument("--temperature", type=float, choices=TEMPERATURES, default=0.9)
+    parser.add_argument("--rank", type=int, choices=(1, 2, 3))
+    parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
+    parser.add_argument("--allow-names", action="store_true")
+    parser.add_argument("--no-reduce", action="store_true")
+    parser.add_argument("--sentences", type=int, choices=(1, 2, 4, 8), default=2)
+    parser.add_argument("prompts", nargs="*")
+    args = parser.parse_args()
+    if args.evaluate:
+        evaluate(corpus(args.corpus)[1])
+    data = load()
+    p = checkpoint.decode(data["weights"])
+    words = data["words"]
+    for prompt in args.prompts:
+        trace = predict(
+            p,
+            words,
+            prompt,
+            args.rank,
+            memory=not args.short,
+            seed=args.seed,
+            temperature=args.temperature,
+            sentences=args.sentences,
+            reduce=not args.no_reduce,
+            fewer_names=not args.allow_names,
+        )
+        print(prompt + "".join("." if i == PERIOD else " " + words[i] for i, _, _ in trace))

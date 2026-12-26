@@ -18,7 +18,8 @@ import checkpoint
 from long_stories import passages
 from sentence.data import corpus
 from story import PAD, UNKNOWN, VOCAB
-from story.depth import DEPTH, EPS, HEADS, HIDDEN, MODEL, WIDTH, WINDOWS
+from story.depth import CONTEXT, DEPTH, EPS, HEADS, HIDDEN, MODEL, WIDTH, WINDOWS
+from story.memory import HISTORY
 
 LENGTH = 64
 BATCH = 48
@@ -69,6 +70,12 @@ def logits(p, x):
         a = mx.softmax(mx.where(valid[:, None], scores, -1e5), axis=-1)
         h = h + (a @ v).transpose(0, 2, 1, 3).reshape(b, t, -1) @ p[f"o{i}"]
         h = h + mx.maximum(0, norm(h) @ p[f"up{i}"]) @ p[f"down{i}"]
+    if "topic" in p:
+        # Sum a learned vector per token, with exactly the same story boundary
+        # and causal mask as attention. Padding never contributes.
+        history = source & (lag >= 0) & (lag < HISTORY)
+        summary = history.astype(h.dtype) @ p["topic"][x]
+        h = h + norm(summary) @ p["project"]
     h = norm(h)
     scores = h @ p["read"] + p["bias"]
     # Compute the most recent occurrence using only the causal prefix. A
@@ -76,9 +83,12 @@ def logits(p, x):
     hits = x[:, None, :] == mx.arange(3, VOCAB)[None, :, None]
     last = mx.cummax(mx.where(hits, index, -100), axis=-1)
     boundary = mx.cummax(mx.where(x == PAD, index, -100), axis=1)
-    age = mx.where(last > boundary[:, None, :], index - last, 100).swapaxes(1, 2)
+    age = mx.where(last > boundary[:, None, :], index - last, HISTORY).swapaxes(1, 2)
     boost = 1 + mx.tanh(mx.sum(h * p["gate"], axis=-1, keepdims=True))
-    change = (age < 32) * p["recall"] * boost + (age < 4) * p["recent"]
+    recall = (age < CONTEXT) * p["recall"]
+    if "distant" in p:
+        recall = recall + ((age >= CONTEXT) & (age < HISTORY)) * p["distant"]
+    change = recall * boost + (age < 4) * p["recent"]
     return mx.concatenate((scores[:, :, :3], scores[:, :, 3:] + change), axis=-1)
 
 
@@ -99,9 +109,9 @@ def tokens(text, words):
     return np.frombuffer(ids, dtype=np.uint16)
 
 
-def train(ids, steps, words, path):
+def train(ids, steps, words, path, *, initialize=init, length=LENGTH, batch_size=BATCH, peak=0.005):
     mx.random.seed(SEED)
-    p = init()
+    p = initialize()
     opt = optim.AdamW(learning_rate=0.001, betas=[0.9, 0.98], weight_decay=0.02)
     opt.init(p)
     grad = mx.value_and_grad(loss)
@@ -112,7 +122,7 @@ def train(ids, steps, words, path):
     def step(p, state, start, rate):
         opt.state = state
         opt.learning_rate = rate
-        batch = data[start[:, None] + mx.arange(LENGTH + 1)]
+        batch = data[start[:, None] + mx.arange(length + 1)]
         value, grads = grad(p, batch)
         return opt.apply_gradients(grads, p), opt.state, value
 
@@ -124,8 +134,8 @@ def train(ids, steps, words, path):
     start_time = time.monotonic()
     rng = np.random.default_rng(SEED)
     for i in range(1, steps + 1):
-        offset = mx.array(rng.integers(0, len(ids) - LENGTH, size=BATCH, dtype=np.int32))
-        rate = 0.005 * min(1.0, i / 150, 0.08 + (steps - i) / (steps * 0.58))
+        offset = mx.array(rng.integers(0, len(ids) - length, size=batch_size, dtype=np.int32))
+        rate = peak * min(1.0, i / 150, 0.08 + (steps - i) / (steps * 0.58))
         p, state, value = step(p, state, offset, mx.array(rate))
         mx.eval(p, state, value)
         if i in (1, 10, 50) or i % 250 == 0 or i == steps:
