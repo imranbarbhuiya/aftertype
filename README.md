@@ -1,12 +1,12 @@
 # Aftertype
 
-**[Write a story](https://aftertype.parbez.me/stories) · [Generate a sentence](https://aftertype.parbez.me/sentences) · [Complete a word](https://aftertype.parbez.me/) · [Use the font-free keyboard](https://aftertype.parbez.me/tap)**
+**[Write a story](https://aftertype.parbez.me/) · [Earlier attempts](https://aftertype.parbez.me/attempts)**
 
 Aftertype runs three trained language models in Chrome’s CSS engine. The largest has **2,120,090 parameters** and reads an eight-token prompt from one ordinary text field. Four attention heads, a hidden layer and the next-token scores all run in the stylesheet. Each demo is a single HTML file you can open offline. There’s no JavaScript, WebAssembly, inference server or separate download for the weights.
 
 ## Write a story
 
-Open [Stories](https://aftertype.parbez.me/stories) in desktop Chrome or download [stories.html](stories.html). Type `Lily found a` and click **Continue** or press Tab.
+Open [Stories](https://aftertype.parbez.me/) in desktop Chrome or download [index.html](index.html). Type `Lily found a` and click **Continue** or press Tab.
 
 > Lily found a big box. She wanted to see what was inside.
 
@@ -39,6 +39,10 @@ Perplexity was 9.750. This measures next-token prediction on filtered text. Cohe
 In Chrome 159, offline with page scripts disabled, all 235 decisions across 51 states matched the Python reference. Maximum absolute error was below 0.000006 across 52,326 first-step probabilities and 7,520 attention weights. The checks included 10 CSS zoom settings from 50% to 500%, a 390px viewport, unfamiliar words and a mid-read edit. A separate stress test passed 35 interrupted reads. Other engines and zoom settings may behave differently.
 
 The standalone file is 18.05 MB uncompressed. On a shared Apple M3 Mac, the median Chrome style recalculation time across 12 prompt changes in **Next token** mode was 95.5 ms. The median for changing the next-word rank three times on the default two-sentence example was 1.82 seconds. These timings exclude load, layout, painting and time spent waiting between font measurements.
+
+## Earlier attempts
+
+[Browse all attempts](https://aftertype.parbez.me/attempts) or open the [first 12,043-parameter prototype](https://aftertype.parbez.me/first), [word completion](https://aftertype.parbez.me/words), [tap-only keyboard](https://aftertype.parbez.me/tap), [sentence model](https://aftertype.parbez.me/sentences) or [two-sentence demo](https://aftertype.parbez.me/stories) directly.
 
 ## Generate a sentence
 
@@ -83,7 +87,7 @@ https://github.com/user-attachments/assets/4ffdcacc-07e6-483e-9560-e767b6e0fb34
 
 Open either demo in desktop Chrome or download the corresponding HTML file for offline use.
 
-- [Type or tap](https://aftertype.parbez.me/) · [index.html](index.html) accepts two groups of four typed letters. Type `comp`, press Tab, and type `ut`. The blue suggestion changes from `lete` to `er`. Click either field to edit it.
+- [Type or tap](https://aftertype.parbez.me/words) · [words.html](words.html) accepts two groups of four typed letters. Type `comp`, press Tab, and type `ut`. The blue suggestion changes from `lete` to `er`. Click either field to edit it.
 - [Tap only](https://aftertype.parbez.me/tap) · [tap.html](tap.html) accepts up to eight on-screen keystrokes and has no embedded font. Tap `tran` to get `transformation`.
 
 The on-screen keys also work after typing. Use ⌫ to undo taps or Reset to clear everything. **Finish word** generates up to 12 tokens, including a possible stop. Uncheck it for a single prediction. The five bars show the most likely choices for the immediate next token.
@@ -165,7 +169,7 @@ This is a word completer. It can invent spellings and has no sentence context. T
 
 ## Build and verify
 
-Python is only used for training, compilation and reference checks. Run these commands from the repository root with uv installed. The supplied checkpoints are sufficient to build all four pages.
+Python is only used for training, compilation and reference checks. Run these commands from the repository root with uv installed. The supplied checkpoints are sufficient to build the model demos. The [archive](attempts.html) and [original prototype](first.html) are static files.
 
 ### Story model
 

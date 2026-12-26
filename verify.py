@@ -35,7 +35,7 @@ CASES = (
 
 def generate():
     # The first stylesheet holds the same network as tap.html plus the font.
-    network = Path("index.html").read_text().split("<style>", 1)[1].split("</style>", 1)[0]
+    network = Path("words.html").read_text().split("<style>", 1)[1].split("</style>", 1)[0]
     fields = (
         typing_input.OPEN.replace(" autofocus", "")
         .replace('id="type"', 'id="type" value="san"')

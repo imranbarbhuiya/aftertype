@@ -212,7 +212,7 @@ def build(out_dir, steps):
                 else "and predicts one next character.",
                 COUNT=f"{sum(map(count, P.values())):,}",
             )
-        name = "index.html" if with_field else "tap.html"
+        name = "words.html" if with_field else "tap.html"
         template = "page.html.in" if with_field else "tap.html.in"
         dest = out_dir / name
         dest.write_text(render(template, **fields))

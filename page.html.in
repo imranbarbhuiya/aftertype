@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; script-src 'none'; form-action 'none'; base-uri 'none'">
-<title>Aftertype · A language model in CSS</title>
+<title>Aftertype · Word completion</title>
 <style>
 /* The font only encodes the typed prefix. Radio buttons bypass it entirely. */
 @font-face{font-family:Meter;src:url(data:font/ttf;base64,{{FONT}}) format("truetype")}
@@ -29,9 +29,6 @@ h1{font-size:31px;letter-spacing:-1.4px;line-height:1;font-weight:700}
 .logo i:nth-child(2){height:26px}
 .logo i:nth-child(3){height:34px}
 .subtitle{margin-left:6px;border-left:1px solid #adbbd2;padding-left:18px;color:#465878;font-size:15px}
-.sentences{margin-left:auto;margin-right:22px;font-size:15px;font-weight:500;text-decoration:none;color:var(--blue)}
-.sentences+.sentences{margin-left:0}
-.sentences:hover{text-decoration:underline}
 summary{cursor:pointer;list-style:none;font-weight:500;color:var(--blue);font-size:15px}
 summary::-webkit-details-marker{display:none}
 summary::after{content:"+";padding-left:7px}
@@ -51,23 +48,25 @@ footer span:last-child::before{content:"";display:inline-block;width:7px;height:
   header{margin:0 3px 18px}
   h1{font-size:26px}.logo{transform:scale(.85) skew(-12deg)}.maker{gap:6px}
   .subtitle{display:none}
-  .sentences{margin-right:14px}
-  .sentences,summary{font-size:13px}
   footer{flex-direction:column;gap:8px;margin:0 4px;font-size:12px}
 }
-@media(max-width:430px){
-  .maker h1{font-size:23px}.sentences{margin-right:10px}
-  .logo{display:none}
-  .sentences,summary{font-size:12px}.sentences{margin-right:8px}
+nav{display:flex;gap:20px;margin-left:auto;margin-right:20px;font-size:15px;font-weight:500}
+nav a{color:var(--blue);text-decoration:none}
+nav a:hover{text-decoration:underline}
+nav a:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+@media(max-width:720px){nav{gap:14px;margin-right:14px}nav,summary{font-size:13px}}
+@media(max-width:460px){
+  .maker h1{font-size:22px}.logo{display:none}
+  nav{gap:10px;margin-right:10px}nav,summary{font-size:12px}
 }
+@media(max-width:350px){header{flex-wrap:wrap;gap:10px}header details{margin-left:auto}nav{margin-right:0}}
 </style>
 </head>
 <body>
 <main>
   <header>
-    <div class="maker"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span><h1>Aftertype</h1><div class="subtitle">A tiny language model in CSS</div></div>
-    <a class="sentences" href="sentences.html">Sentences</a>
-    <a class="sentences" href="stories.html">Stories</a>
+    <div class="maker"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span><h1>Aftertype</h1><div class="subtitle">Word completion</div></div>
+    <nav aria-label="Aftertype"><a href="index.html">Stories</a><a href="attempts.html">Attempts</a></nav>
     <details>
       <summary>How it works</summary>
       <aside class="explain">

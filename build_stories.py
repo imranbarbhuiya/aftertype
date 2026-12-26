@@ -96,7 +96,7 @@ def css(data):
     return stylesheet(typed, rules)
 
 
-def build(dest):
+def build(dest, *, classic=False):
     data = checkpoint.read("story/model.json")
     words = data["words"]
     labels = ["·", ".", "?"] + [w.title() if w in PROPER else w for w in words[3:]]
@@ -125,6 +125,7 @@ def build(dest):
         )
     count = sum(count_values(x["values"]) for x in data["weights"].values())
     fields = {
+        "STORIES_LINK": '<a href="index.html">Stories</a><strong aria-current="page">Two sentences</strong>' if classic else '<strong aria-current="page">Stories</strong>',
         "MODEL": css(data),
         "READER": "\n".join(reader()),
         "LABELS": " ".join(f'"{w}"' for w in labels),
@@ -155,5 +156,8 @@ def build(dest):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", type=Path, default=Path("stories.html"))
-    build(parser.parse_args().out)
+    parser.add_argument("--out", type=Path, help="Only build the current homepage at this path")
+    args = parser.parse_args()
+    build(args.out or Path("index.html"))
+    if not args.out:
+        build(Path("stories.html"), classic=True)
