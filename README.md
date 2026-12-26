@@ -1,12 +1,44 @@
 # Aftertype
 
-**[Write a story](https://aftertype.parbez.me/) · [Earlier attempts](https://aftertype.parbez.me/attempts)**
+**[Write a story](https://aftertype.parbez.me/) · [Try 32 tokens](https://aftertype.parbez.me/long) · [Earlier attempts](https://aftertype.parbez.me/attempts)**
 
-Aftertype runs trained language models in Chrome’s CSS engine. The largest has **2,120,090 parameters**. One text field supplies the prompt. CSS computes attention, next-token probabilities and a new draw for each generated word or period. Each demo is a single HTML file you can open offline. There’s no JavaScript, WebAssembly, inference server or separate download for the weights.
+Aftertype runs trained language models in Chrome’s CSS engine. The largest has **2,122,232 parameters**. One text field supplies the prompt. CSS computes attention, next-token probabilities and a new draw for each generated word or period. Each demo is a single HTML file you can open offline. There’s no JavaScript, WebAssembly, inference server or separate download for the weights.
+
+## How much can CSS remember?
+
+[Long stories](https://aftertype.parbez.me/long) runs a larger context experiment in one [offline HTML file](long.html). Leave the example in place and change **Context** from **32** to **8**. Watch the first prediction, then switch back. Both settings use the same weights, seed and sampling controls. At 8, CSS replaces the oldest 24 positions with padding at every step. The faded part of your opening stays visible for comparison.
+
+Try `Lily had a blue ball. One day she went to the park and lost her`. With 32 tokens visible, the model assigns **51.1%** to `ball`. At 8 it assigns **2.7%**. Replace the first `ball` with `toy`. The full model now gives `toy` **82.9%**. The eight-token distribution stays identical because the edit is outside its window. I chose this example to show a clear effect. You can verify the probabilities in the [Python reference](long_stories.py) or the page’s first-step CSS properties. The page lists only the top three.
+
+The input accepts up to 480 characters. Each word or period uses one token, including an unknown word shown as `?`. The reader keeps the last 32 tokens. Choose **8 sentences** to generate up to eight new periods or 96 tokens, whichever comes first. An ellipsis marks the token cap. The attention panel shows eight positions at a time across all four heads. Position 32 is the most recent input. A head’s percentages add up across all 32 positions before rounding.
+
+### What changed inside the stylesheet
+
+- The [79,464-byte blank font](story/wordfont.py) uses 16 OpenType stylistic sets. Each one skips a different number of trailing tokens and encodes the next two IDs as a width. The [reader](story/reader.py) waits for each measurement before starting the next one. Its last pass reads positions 1 and 2.
+- The model keeps the same 1,023 words and two learned suffix tables as Stories. It adds 96 position biases and 2,046 word-specific coefficients. For each ordinary word the model learns how seeing it anywhere in the window changes its score, plus a second adjustment for seeing it in the last four positions.
+- On each [token lookup](story/lookup.py), CSS records the position of the word in an inherited custom property. The [scoring rule](network_css.py) subtracts that position from the current step. A word last seen 32 positions ago no longer counts. Repeated occurrences update the same property. The separate **Reduce repeats** control tracks generated word pairs for the entire run.
+- Each new token supplies 20 keys and 20 values. Chrome resolves these into integers once. The next step shifts the saved projections for the other 31 tokens and recomputes attention using the latest query.
+
+### Testing the extra context
+
+The [fine-tuning script](long_stories.py) starts from the [Stories checkpoint](story/model.json), freezes its two suffix tables and samples 3,276,800 training windows with replacement from 5,415,037 eligible positions in the first 32,768 passages. The [additional checkpoint](story/long.json) stores the updated tensors and a checksum of the base model. The compiled page includes everything.
+
+The test uses the first 1,024 passages on the held-out side of the same TinyStories split. It supplies the actual preceding tokens at each step, keeps unknown inputs and skips unknown targets and the first token of each story. Runs of sentence-ending punctuation become a period. **Older words** counts only target words last seen 9 to 32 tokens back. This subset tests reuse of earlier vocabulary. It excludes punctuation and favors models that can see those words.
+
+| Model on the same 169,754 targets | Correct | Top-1 accuracy | Perplexity ↓ | Accuracy on 35,714 older words |
+| --- | ---: | ---: | ---: | ---: |
+| 32 tokens | 71,627 | 42.195% | 13.586 | 49.448% |
+| Same model with only 8 visible | 67,375 | 39.690% | 17.023 | 35.619% |
+| 32 tokens with both word-presence adjustments disabled | 68,558 | 40.387% | 15.994 | 37.915% |
+| Original 8-token Stories checkpoint | 65,546 | 38.612% | 21.958 | 33.485% |
+
+Showing the same model 32 tokens instead of eight added 4,252 correct predictions overall. It gained 4,939 on older words and lost 687 on everything else (40.26% versus 40.77%). Only the first two rows isolate context length. The original Stories checkpoint also differs in training data and learned weights. Its score below uses a different test set. These results measure next-token accuracy. Longer continuations can still repeat, drift or lose track of characters.
+
+In an offline Chrome 159 run with page JavaScript disabled, all **441 generated tokens across 76 states** matched Python. The test covered all 16 combinations of attention heads, both context lengths, all four groups of attention positions, edits, three shuffles and the 96-token cutoff. Maximum absolute error was under 0.000005 across 77,976 first-step probabilities and 56,448 attention weights. The 9.98 MB page took a median **1.22 s** to show its first token and **1.72 s** to lay out its 12-token default continuation across three local Chrome 159 runs on a shared Apple M3 Mac. The homepage took 0.96 s and 1.49 s for its own 15-token example in the same session. Each run used a fresh browser context with networking and JavaScript disabled. The prompts and output lengths differ, and these times exclude download. Choose **1 token** to keep comparisons quick.
 
 ## Write a story
 
-Open [Stories](https://aftertype.parbez.me/) in desktop Chrome or download [index.html](index.html). With the opening `Once upon a time there was a little`, select **Four sentences**. The default seed of 12 gives this continuation.
+Open the 2,120,090-parameter [Stories](https://aftertype.parbez.me/) model in desktop Chrome or download [index.html](index.html). With the opening `Once upon a time there was a little`, select **Four sentences**. The default seed of 12 gives this continuation.
 
 > Once upon a time there was a little dog named Max. Max liked to play with the toys all day long. One day Max found a big box. He was very excited and wanted to play too.
 
@@ -72,7 +104,7 @@ In a separate local Chrome 159 run with page scripts and networking disabled, al
 
 The demo can still use substantial browser memory. Try **Next token** for a cheaper preview.
 
-**Hosting note.** The homepage allows HTTP compression. On Cloudflare, a configuration rule disables Real User Monitoring for the exact hostname `aftertype.parbez.me` so the edge does not inject an analytics script. If you host a copy with automatic analytics, disable injection for your hostname or keep `no-transform` on the homepage too. The [earlier demos](_headers) still use `no-transform`.
+**Hosting note.** The homepage and [Long stories](https://aftertype.parbez.me/long) allow HTTP compression. On Cloudflare, a configuration rule disables Real User Monitoring for the exact hostname `aftertype.parbez.me` so the edge does not inject an analytics script. If you host a copy with automatic analytics, disable injection for your hostname or keep `no-transform` on both pages too. The [earlier demos](_headers) still use `no-transform`.
 
 ### Two-sentence version
 
@@ -224,11 +256,26 @@ uv run --python 3.13 verify_stories.py --sample
 uv run --python 3.13 verify_stories.py
 ```
 
-The build writes both `index.html` and `stories.html`. To replay a run, use the seed shown on the page and the same prompt, temperature, length and repeat setting. Add `--rank 1`, `--rank 2` or `--rank 3` for a forced first choice. The CLI assumes all heads are active and prints vocabulary words in lowercase.
+The build writes `index.html`, `stories.html` and `long.html`. To replay a run, use the seed shown on the page and the same prompt, temperature, length and repeat setting. Add `--rank 1`, `--rank 2` or `--rank 3` for a forced first choice. The CLI assumes all heads are active and prints vocabulary words in lowercase.
 
 Open `check-sampling.html` in Chrome for 62 green checks of the sampled homepage, or `check-stories.html` for 60 checks of the earlier two-sentence version. They cover all eight decoded IDs, the first-step distribution, the top three choices and each step’s winner and attention values.
 
 Run `uv run --python 3.13 stories.py --evaluate` to reproduce the held-out results. To retrain, run `VECLIB_MAXIMUM_THREADS=1 OPENBLAS_NUM_THREADS=1 uv run --python 3.13 stories.py --train`, then rebuild the page. Training replaces [story/model.json](story/model.json). Both commands verify the sample checksum and accept `--corpus /path/to/TinyStoriesV2-GPT4-train.txt` to use a local copy.
+
+### Long stories
+
+```sh
+uv run --python 3.13 build_stories.py --long
+uv run --python 3.13 long_stories.py --window 32 --sentences 8 "Lily had a blue ball. One day she went to the park and lost her"
+uv run --python 3.13 long_stories.py --window 8 "Lily had a blue ball. One day she went to the park and lost her"
+uv run --python 3.13 test_long_stories.py
+uv run --python 3.13 verify_stories.py --long
+uv run --python 3.13 long_stories.py --evaluate
+```
+
+The long-context CLI defaults to temperature 0.9, seed 12 and repeat control on. Open `check-long.html` in Chrome for 49 green checks that compare the compiled reader and model with Python. Each case checks all 32 input IDs, the first 1,026 probabilities, the top three choices and every generated ID and attention weight.
+
+To fine-tune again, run `VECLIB_MAXIMUM_THREADS=1 OPENBLAS_NUM_THREADS=1 uv run --python 3.13 long_stories.py --train`. This replaces `story/long.json`. Evaluation and training both accept `--corpus` as above. If you replace the base Stories checkpoint, rerun this step before building the long model. The build checks that the two checkpoints match.
 
 ### Sentence model
 

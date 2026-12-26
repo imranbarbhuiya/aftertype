@@ -1,4 +1,4 @@
-"""Measure four pairs of tokens in one native input, using OpenType stylistic sets."""
+"""Measure pairs of tokens in one native input using OpenType stylistic sets."""
 
 from io import BytesIO
 from string import ascii_lowercase
@@ -10,16 +10,23 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 from story import VOCAB as BASE
 
 CALIBRATION = BASE
-OFFSETS = (0, 2, 4, 6)
 
 
-def build_font(tokens: list[str]) -> bytes:
+def passes(context):
+    """OpenType provides twenty stylistic sets, each reading two token IDs."""
+    if context < 2 or context > 40 or context % 2:
+        raise ValueError("Expected an even token count from 2 to 40")
+    return range(1, context // 2 + 1)
+
+
+def build_font(tokens: list[str], context=8) -> bytes:
     """Measure (previous * BASE + current) / BASE ch, after skipping trailing tokens.
 
-    Enable a single stylistic set per measurement. ss01, ss02, ss03 and ss04
-    skip 0, 2, 4 and 6 tokens, respectively. Spaces and commas separate words.
-    Periods count as one token. Each missing token reads as zero.
+    Each successive stylistic set skips two more trailing tokens, starting at
+    zero for ss01. Spaces and commas separate words. Periods count as one
+    token. Each missing token reads as zero.
     """
+    offsets = [2 * (i - 1) for i in passes(context)]
     words = tokens[3:]
     if len(tokens) != BASE or len(set(words)) != len(words):
         raise ValueError("Expected 1023 distinct vocabulary words after the special IDs")
@@ -76,7 +83,7 @@ def build_font(tokens: list[str]) -> bytes:
         "lookup Join { sub space by NULL; sub discard by NULL; } Join;",
         "} ccmp;",
     ]
-    for skip in OFFSETS:
+    for skip in offsets:
         # Scan left to right. Keep a token only when enough tokens follow it.
         if skip:
             later = " @token" * skip
@@ -95,7 +102,7 @@ def build_font(tokens: list[str]) -> bytes:
             "lookup Units { sub b16 by " + "unit " * 16 + "; } Units;",
         ]
     )
-    for i, skip in enumerate(OFFSETS, 1):
+    for i, skip in enumerate(offsets, 1):
         tag = f"ss{i:02d}"
         trim = f"lookup Trim{skip};" if skip else ""
         rules.append(

@@ -2,7 +2,7 @@
 # requires-python = ">=3.12"
 # dependencies = ["fonttools==4.61.1"]
 # ///
-"""Compile eight-token input, attention and autoregressive decoding into one HTML page."""
+"""Compile typed input, attention and autoregressive decoding into one HTML page."""
 
 import argparse
 from base64 import b64encode
@@ -20,56 +20,20 @@ from story import (
     PROMPT,
     UNKNOWN,
     VOCAB,
+    long,
     lookup,
+    reader,
     sampling,
     wordfont,
 )
 
 
-def reader(pass_delay=32):
-    """Sequence four independent measurements, then restore the visible editor."""
-    # Cascaded zero-duration transitions advance only after the previous pass
-    # has run. A single keyframe animation could skip a pass on a busy frame.
-    for i in range(1, 5):
-        yield (
-            f"@container style(--pass{i - 1}:1){{.pass{i}{{--pass{i}:1;"
-            f"transition:--pass{i} 0s {pass_delay}ms}}}}"
-        )
-    yield ".rail{--phase:calc(" + " + ".join(f"var(--pass{i})" for i in range(5)) + ")}"
-    slots = [f"--slot{i}" for i in range(CONTEXT)]
-    yield (
-        ".capture{"
-        + "".join(f"{s}:-1;" for s in slots)
-        + "transition-property:"
-        + ",".join(slots)
-        + ";transition-delay:100000000s;"
-        + "--ready:calc(sign(min("
-        + ",".join(f"var({s})" for s in slots)
-        + ") + 1) * max(0,var(--phase) - 4))}"
-    )
-    # A seven-digit registered property loses precision when substituted back
-    # into math in Chrome. Split the expression before storing its two IDs.
-    code = f"round(nearest,100cqi / 1ch * {wordfont.CALIBRATION},1)"
-    for phase in range(1, 5):
-        i = CONTEXT - 2 * phase
-        delay = ",".join("0s" if k in (i, i + 1) else "100000000s" for k in range(CONTEXT))
-        yield (
-            f'@container style(--phase:{phase}){{#prompt{{font-feature-settings:"ccmp" 1,"ss0{phase}" 1}}'
-            f".capture{{--slot{i}:round(down,{code} / {VOCAB},1);"
-            f"--slot{i + 1}:mod({code},{VOCAB});transition-delay:{delay}}}}}"
-        )
-    for i in range(1, CONTEXT):
-        yield (
-            f"@container style(--c{i - 1}:0) or style(--c{i - 1}:1)"
-            f"{{.seed:nth-child({i + 1})::before{{content:counter(seed,capital)}}}}"
-        )
-    yield ".decode{" + "".join(f"--c{i}:var(--slot{i});" for i in range(CONTEXT)) + "}"
-
-
 def css(data, classic):
-    stop = 2 if classic else 4
-    typed = {f"{prefix}{i}": "integer" for prefix in ("slot", "c") for i in range(CONTEXT)}
-    typed.update({f"pass{i}": "integer" for i in range(5)})
+    context = len(data["weights"]["pos"]["values"])
+    extended = context == long.CONTEXT
+    stop = 8 if extended else 2 if classic else 4
+    typed = {f"{prefix}{i}": "integer" for prefix in ("slot", "c") for i in range(context)}
+    typed.update({f"pass{i}": "integer" for i in range(context // 2 + 1)})
     typed.update(
         id="integer",
         turn="integer",
@@ -95,20 +59,29 @@ def css(data, classic):
 
     rules = [
         ".advance{"
-        + "".join(f"--c{i}:var(--old{i + 1});" for i in range(CONTEXT - 1))
-        + "--c7:var(--winner);--previous:var(--periods)}",
+        + "".join(f"--c{i}:var(--old{i + 1});" for i in range(context - 1))
+        + f"--c{context - 1}:var(--winner);--previous:var(--periods)}}",
         f".step{{--periods:calc(var(--previous) + 1 - sign(abs(var(--winner) - {PERIOD})))}}",
         "@container style(--periods:"
         + str(stop)
         + "){.advance{content-visibility:hidden;display:inline-block;width:0;height:0}.truncated{display:none}}",
     ]
+    if extended:
+        # Resolve each newly unpacked key and value once. Otherwise the
+        # 31 shifts retain calc() text and reparse it in every attention sum.
+        channels = len(data["weights"]["skip"]["values"][0])
+        for key in ("k", "v"):
+            for j in range(channels):
+                typed[f"{key}{context - 1}_{j}"] = "integer"
+        typed["position"] = "integer"
+        rules.extend(long.memory(data["weights"]))
     for h in range(4):
         rules.append(f"main:has(#head{h}:checked){{--on{h}:1}}")
     if classic:
         rules.extend(suffix_rules(data["tables"], data["weights"], VOCAB))
     else:
         typed["token"] = "integer"
-        rules.extend(lookup.suffix_rules(data["tables"], data["weights"], typed))
+        rules.extend(lookup.suffix_rules(data["tables"], data["weights"], typed, context))
     network(
         data["weights"],
         rules,
@@ -119,7 +92,7 @@ def css(data, classic):
         sampler=None if classic else sampling,
     )
     if not classic:
-        sampling.sampler(rules, declare)
+        sampling.sampler(rules, declare, context - 1)
         for i in range(1, 4):
             rules.append(f"@container style(--locked:{i}){{.step.first{{--winner:var(--top{i})}}}}")
     else:
@@ -132,9 +105,11 @@ def css(data, classic):
     return model.replace(" * ", "*").replace(" / ", "/").replace(", ", ",").replace(": ", ":")
 
 
-def build(dest, *, classic=False):
-    limit = LIMIT if classic else sampling.LONG_LIMIT
-    data = checkpoint.read("story/model.json")
+def build(dest, *, classic=False, extended=False):
+    context = long.CONTEXT if extended else CONTEXT
+    limit = long.LIMIT if extended else LIMIT if classic else sampling.LONG_LIMIT
+    data = long.load() if extended else checkpoint.read("story/model.json")
+    passes, end_passes = reader.wrappers(context)
     words = data["words"]
     labels = ["·", ".", "?"] + [w.title() if w in PROPER else w for w in words[3:]]
     choices = "".join(
@@ -144,11 +119,11 @@ def build(dest, *, classic=False):
         + '><span class="choice"><b></b><i></i><em></em></span></label>'
         for i in range(1, 4)
     )
-    columns = "".join(f'<span style="--id:var(--c{i})"></span>' for i in range(CONTEXT))
+    columns = "".join(f'<span style="--id:var(--c{i})"></span>' for i in range(context))
     heads = []
     for h in range(4):
         cells = "".join(
-            f'<span class="cell" style="--a:var(--a{h}{i})"></span>' for i in range(CONTEXT)
+            f'<span class="cell" style="--a:var(--a{h}{i})"></span>' for i in range(context)
         )
         heads.append(
             f'<label class="head"><span><input type="checkbox" id="head{h}" checked>Head {h + 1}</span>{cells}</label>'
@@ -168,10 +143,24 @@ def build(dest, *, classic=False):
         for i, temp in enumerate(sampling.TEMPERATURES)
     )
     fields = {
+        "PASSES": passes,
+        "END_PASSES": end_passes,
+        "CONTEXT": context,
+        "LAST": context - 1,
+        "TITLE": "Stories",
+        "WINDOW": "eight",
+        "PASS_COUNT": "four",
+        "HELP": "Only the last eight tokens count. A question mark stands for an unfamiliar word.",
+        "TOKEN_LABEL": "Next token",
+        "ONE_LABEL": "One sentence",
+        "TWO_LABEL": "Two sentences",
+        "ATTENTION": "<h2>Attention</h2>\n                <p>Switch off a head to see its effect. Dots mark empty slots.</p>",
+        "TRAINING": "The model learned from pairs of neighboring sentences",
         "SAMPLING_CSS": "" if classic else Path("story/sampling.css").read_text(),
+        "EXTRA_CONTROLS": "",
         "DEFAULT_SEED": sampling.DEFAULT_SEED,
-        "PROJECTIONS": "" if classic else lookup.prompt_layers(),
-        "END_PROJECTIONS": "" if classic else "</div>" * (CONTEXT - 1),
+        "PROJECTIONS": "" if classic else lookup.prompt_layers(context),
+        "END_PROJECTIONS": "" if classic else "</div>" * (context - 1),
         "GATE": "" if classic else '<div class="gate"><div class="entropy">',
         "END_GATE": "" if classic else "</div></div>",
         "OPENING": "Tim saw a big" if classic else "Once upon a time there was a little",
@@ -181,6 +170,7 @@ def build(dest, *, classic=False):
         "SETTINGS": ""
         if classic
         else Path("story/settings.html.in").read_text().replace("{{TEMPS}}", temps),
+        "WINDOW_SWITCH": "",
         "CHOICE_TITLE": "<h2>Choose what comes next</h2><p>Pick a word to change the rest of the story.</p>"
         if classic
         else (
@@ -201,18 +191,23 @@ def build(dest, *, classic=False):
         else (
             "Auto lets the model choose the first token. Selecting a rank overrides that draw until you switch back to Auto. The percentages show the top three model probabilities before sampling. Auto can also pick a word outside those three.</p>"
             "<p>With temperature off, the highest score wins. Otherwise CSS samples words with more than a tenth of the leading probability. Higher temperatures give alternatives more weight. Shuffle changes the seed. The same prompt, settings and seed reproduce a run.</p>"
-            "<p>Reduce repeats lowers a word’s score if it last followed the same token. The model keeps eight tokens in context, even in four-sentence mode."
+            "<p>Reduce repeats lowers a word’s score if it last followed the same token. {{CONTEXT_INFO}}"
+        ),
+        "CONTEXT_INFO": (
+            "Context sets how many tokens the model sees at each step. Choose 8 to replace the oldest 24 slots with padding. The faded words in your opening fall outside that window. The model learns a separate score adjustment for each word that appears in context and another for words in the last four positions."
+            if extended
+            else "The model keeps eight tokens in context, even in four-sentence mode."
         ),
         "STORIES_LINK": '<a href="index.html">Stories</a><strong aria-current="page">Two sentences</strong>'
         if classic
         else '<strong aria-current="page">Stories</strong>',
         "MODEL": css(data, classic),
-        "READER": "\n".join(reader(32 if classic else 1)),
+        "READER": "\n".join(reader.rules(context, 32 if classic else 1)),
         "LABELS": " ".join(f'"{w}"' for w in labels),
         "NEXT": " ".join(f'" {w}"' for w in labels[2:]),
         "CAPS": " ".join(f'" {w.title()}"' for w in labels[2:]),
         "PREFIX": "".join(
-            f'<span class="seed" style="--id:var(--c{i})"></span>' for i in range(CONTEXT)
+            f'<span class="seed" style="--id:var(--c{i})"></span>' for i in range(context)
         ),
         "SUFFIX": suffix,
         "COLUMNS": columns,
@@ -220,11 +215,15 @@ def build(dest, *, classic=False):
         "CHOICES": choices,
         "COUNT": f"{count:,}",
         "LIMIT": limit,
-        "FONT": b64encode(wordfont.build_font(words)).decode("ascii"),
+        "FONT": b64encode(wordfont.build_font(words, context=context)).decode("ascii"),
         "PATTERN": PROMPT,
         "MAX_CHARS": MAX_CHARS,
         "WORDS": " · ".join(sorted(labels[3:], key=str.lower)),
     }
+    if extended:
+        long.customize(fields)
+    elif not classic:
+        fields["STORIES_LINK"] += '<a href="long.html">Long stories</a>'
     page = Path("story/page.html.in").read_text()
     for key, value in fields.items():
         page = page.replace("{{" + key + "}}", str(value))
@@ -236,8 +235,12 @@ def build(dest, *, classic=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", type=Path, help="Only build the current homepage at this path")
+    parser.add_argument("--out", type=Path, help="Write the selected page here")
+    parser.add_argument("--long", action="store_true", help="Only build the 32-token version")
     args = parser.parse_args()
-    build(args.out or Path("index.html"))
-    if not args.out:
-        build(Path("stories.html"), classic=True)
+    if not args.long:
+        build(args.out or Path("index.html"))
+        if not args.out:
+            build(Path("stories.html"), classic=True)
+    if args.long or not args.out:
+        build(args.out or Path("long.html"), extended=True)

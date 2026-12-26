@@ -13,7 +13,7 @@
 @property --busy{syntax:"<integer>";inherits:true;initial-value:0}
 .gate{
   --controls:calc(var(--on0,0) + 2 * var(--on1,0) + 4 * var(--on2,0) + 8 * var(--on3,0)
-    + 16 * sign(var(--penalty,0)) + 32 * var(--level,0) + 128 * var(--locked,0));
+    + 16 * sign(var(--penalty,0)) + 32 * var(--level,0) + 128 * var(--locked,0){{EXTRA_CONTROLS}});
   --prior:var(--controls);
   --busy:sign(abs(var(--prior) - var(--controls)));
   --settled:var(--switch);
@@ -86,3 +86,4 @@ main:has(#long:checked) .line{font-size:clamp(33px,3.5vw,44px)}
 @media(max-width:395px){
   .temps span{padding:6px 8px}
 }
+@media(max-width:390px){header{justify-content:center}}

@@ -130,11 +130,16 @@ def network(Q, rules, declare, choices=1, *, exclude=(), lookup=None, sampler=No
         skip = weighted(x, [row[j] for row in P["direct"]])
         direct = f"{P['out'][j]} + ({skip}) * {Q['direct']['scale'][j]:.10g}"
         hidden = f"({' + '.join(terms)}) * {Q['down']['scale'][j]:.10g}"
+        if "recall" in P and j >= 3:
+            # Include both signed contributions before testing the upper bound.
+            age = f"var(--position) - var(--seen{j},-100)"
+            for key, span in (("recall", "var(--window)"), ("recent", "4")):
+                direct += f" + {P[key][j - 3]} * clamp(0,{span} - ({age}),1)"
         if sampler and j > valid[BLOCK - 1]:
             ceiling = max(0, max(col)) * Q["down"]["scale"][j]
-            expr = sampler.bounded_score(rules, j, direct, hidden, ceiling)
+            expr = sampler.bounded_score(rules, j, direct, hidden, ceiling, T - 1)
         else:
-            delta = sampler.adjust(j) if sampler else ""
+            delta = sampler.adjust(j, T - 1) if sampler else ""
             expr = f"calc({direct} + {hidden}{delta})"
         rules.append(declare(f"z{j}", expr))
 

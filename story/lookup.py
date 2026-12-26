@@ -39,15 +39,15 @@ def functions(size):
     yield f"@function --pick(--row,--default,{args}){{result:if({pick};else:var(--default))}}"
 
 
-def suffix_rules(tables, weights, typed):
+def suffix_rules(tables, weights, typed, context=CONTEXT):
     """One matched rule per bank, then an exact lookup inside its bucket."""
     banks = [buckets(keys, weights[f"pair{i}"]["values"]) for i, keys in enumerate(tables)]
     yield from functions(max(len(group) for bank in banks for group in bank))
     for i, (order, bank) in enumerate(zip(ORDERS, banks, strict=True)):
         name = chr(65 + i)
         default = pack(weights[f"pair{i}"]["values"][0])
-        key = f"var(--c{CONTEXT - order})"
-        for slot in range(CONTEXT - order + 1, CONTEXT):
+        key = f"var(--c{context - order})"
+        for slot in range(context - order + 1, context):
             key = f"({key}*{VOCAB} + var(--c{slot}))"
         # Don't register the full key. A ten-digit value loses precision
         # when serialized back into a CSS expression. Chrome also needs the
@@ -70,13 +70,13 @@ def suffix_rules(tables, weights, typed):
             yield f"@container style(--hash{name}:{b}){{.step{{{match}{''.join(values)}}}}}"
 
 
-def prompt_layers():
+def prompt_layers(context=CONTEXT):
     """Each wrapper reads one prompt token using the same projection rules."""
-    return "".join(f'<div class="project slot{i}">' for i in range(CONTEXT - 1))
+    return "".join(f'<div class="project slot{i}">' for i in range(context - 1))
 
 
 def projections(params):
-    last = CONTEXT - 1
+    last = len(params["pos"]) - 1
     channels = len(params["skip"][0])
     yield ".engine{--token:var(--c0)}"
     carry, shift = [], []
@@ -113,4 +113,8 @@ def projections(params):
                 values = list(chain.from_iterable(values))
             fields.append("".join(f"--{key}P{j}:{v};" for j, v in enumerate(pack(values, depth))))
         k, v, q, skip = fields
+        if "recall" in params and i >= 3:
+            # Stamp the current position once on the existing token lookup.
+            # Later steps inherit the stamp until the same word appears again.
+            k += f"--seen{i}:var(--position);"
         yield f"@container style(--token:{i}){{.project,.step{{{k}{v}}}.step{{{q}{skip}}}}}"

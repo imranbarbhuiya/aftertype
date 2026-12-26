@@ -82,7 +82,7 @@ def softmax(x, axis):
     return e / e.sum(axis=axis, keepdims=True)
 
 
-def forward(p, tokens, target=None, rng=None, heads=None, *, suffixes=None):
+def forward(p, tokens, target=None, rng=None, heads=None, *, suffixes=None, freeze_tables=False):
     # Compute only the last query. All keys are in its causal past or present.
     if heads is not None and target is not None:
         raise ValueError("Head masking is for inference only")
@@ -103,7 +103,17 @@ def forward(p, tokens, target=None, rng=None, heads=None, *, suffixes=None):
     if target is not None:
         keep = (rng.random(h.shape, dtype=np.float32) >= 0.22).astype("f") / 0.78
         h *= keep
-    y = softmax(h @ p["down"] + p["out"] + x @ p["direct"], 1)
+    logits = h @ p["down"] + p["out"] + x @ p["direct"]
+    # A word contributes once per window even if it occurs multiple times.
+    # The long model stores one extra coefficient per ordinary word per window.
+    features = {}
+    if "recall" in p:
+        for key, size in (("recall", tokens.shape[1]), ("recent", 4)):
+            seen = np.zeros(logits.shape, dtype=bool)
+            seen[np.arange(len(last))[:, None], tokens[:, -size:]] = True
+            features[key] = seen[:, 3:]
+            logits[:, 3:] += features[key] * p[key]
+    y = softmax(logits, 1)
     if target is None:
         return y, a
     # Cross-entropy gradient, back through ReLU, residual, and attention.
@@ -111,6 +121,8 @@ def forward(p, tokens, target=None, rng=None, heads=None, *, suffixes=None):
     dy = y.copy()
     dy[np.arange(len(last)), target] -= 1
     dy /= len(last)
+    for key, feature in features.items():
+        g[key] = (dy[:, 3:] * feature).sum(0)
     g["down"], g["out"], g["direct"] = h.T @ dy, dy.sum(0), x.T @ dy
     dh = (dy @ p["down"].T) * (h > 0) * keep
     g["up"], g["bias"] = x.T @ dh, dh.sum(0)
@@ -126,8 +138,9 @@ def forward(p, tokens, target=None, rng=None, heads=None, *, suffixes=None):
         np.add.at(grad, ids, deriv)
         g[name] = grad
 
-    for i, ids in enumerate(pairs):
-        collect(f"pair{i}", ids, dh)
+    if not freeze_tables:
+        for i, ids in enumerate(pairs):
+            collect(f"pair{i}", ids, dh)
     collect("skip", last, dx)
     collect("v", tokens, np.einsum("bth,bhd->bthd", a, dxh))
     collect("q", last, np.einsum("bth,bthd->bhd", ds, k))

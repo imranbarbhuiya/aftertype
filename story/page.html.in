@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; script-src 'none'; form-action 'none'; base-uri 'none'">
-<title>Aftertype · Stories in CSS</title>
+<title>Aftertype · {{TITLE}} in CSS</title>
 <style>
 @font-face{font-family:StoryMeter;src:url(data:font/ttf;base64,{{FONT}}) format("truetype")}
 @counter-style word{system:fixed 0;symbols:{{LABELS}}}
@@ -48,17 +48,9 @@ button:hover{background:#1339c9}
 #prompt{z-index:1;appearance:none;display:block;margin:0;letter-spacing:0;word-spacing:0}
 .reading{display:flex;align-items:center;color:var(--muted)}
 #prompt:focus{border-color:var(--blue);outline:1px solid var(--blue);outline-offset:0}
-@container style(--phase:1) or style(--phase:2) or style(--phase:3) or style(--phase:4){
-  #prompt{position:static;min-width:0;width:auto;field-sizing:content;border:none;padding:0;height:1px;margin-bottom:-1px;font:96px/1 StoryMeter;opacity:0;pointer-events:none}
-}
 {{READER}}
-/* Cancel pending later passes even if the user refocuses mid-scan. */
-.scanner:has(#prompt:is(:focus,:invalid)) :is(.pass1,.pass2,.pass3,.pass4){
-  transition:none;--pass1:0;--pass2:0;--pass3:0;--pass4:0
-}
-@container style(--phase:0){.capture{transition:none}}
 .help{margin:9px 5px 19px;font-size:14px;color:var(--muted)}
-.help::before{content:"Use letters, spaces, commas and periods. Only the last eight tokens count. A question mark stands for an unfamiliar word."}
+.help::before{content:"Use letters, spaces, commas and periods. {{HELP}}"}
 #prompt:invalid:not(:placeholder-shown)+.measure .help::before{content:"Use A–Z, spaces, commas and periods. Include at least one word or period.";color:#a23c24}
 .engine{display:none}
 .wait{padding:60px 24px;text-align:center;background:white;border:1px solid var(--line);border-radius:20px;min-height:220px;place-content:center;color:var(--muted)}
@@ -80,7 +72,7 @@ button:hover{background:#1339c9}
 .seed::before{counter-reset:seed var(--id);content:counter(seed,next)}
 .seed:first-child::before{content:counter(seed,capital)}
 .glyph::before{counter-reset:choice var(--winner);content:counter(choice,next);color:var(--blue)}
-@container style(--c7:1){.glyph::before{content:counter(choice,capital)}}
+@container style(--c{{LAST}}:1){.glyph::before{content:counter(choice,capital)}}
 .truncated{color:var(--muted)}
 /* Let Chrome paint each new prediction before evaluating its child. */
 @media(prefers-reduced-motion:no-preference){
@@ -163,7 +155,7 @@ footer span:last-child::before{content:"";display:inline-block;width:7px;height:
 </header>
 <div class="workbench">
   <div class="scanner">
-    <div class="pass1"><div class="pass2"><div class="pass3"><div class="pass4">
+    {{PASSES}}
       <div class="rail">
         <label class="reading" aria-hidden="true" for="prompt">Reading…</label>
         <input id="prompt" type="text" required pattern="{{PATTERN}}" maxlength="{{MAX_CHARS}}" value="{{OPENING}}" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="Start a story" aria-label="Story opening" aria-describedby="help">
@@ -175,9 +167,9 @@ footer span:last-child::before{content:"";display:inline-block;width:7px;height:
               <div class="tools">
                 <div class="legend"><span>Model input</span><span>Prediction</span></div>
                 <div class="modes" role="radiogroup" aria-label="Generate up to">
-                  <label><input type="radio" id="word" name="mode"><span>Next token</span></label>
-                  <label><input type="radio" id="sentence" name="mode"><span>One sentence</span></label>
-                  <label><input type="radio" id="story" name="mode" checked><span>Two sentences</span></label>{{LONG}}
+                  <label><input type="radio" id="word" name="mode"><span>{{TOKEN_LABEL}}</span></label>
+                  <label><input type="radio" id="sentence" name="mode"><span>{{ONE_LABEL}}</span></label>
+                  <label><input type="radio" id="story" name="mode" checked><span>{{TWO_LABEL}}</span></label>{{LONG}}
                 </div>
               </div>
               <div class="linebox"><div class="line" aria-live="polite">{{PREFIX}}{{SUFFIX}}</div></div>{{SETTINGS}}
@@ -188,8 +180,7 @@ footer span:last-child::before{content:"";display:inline-block;width:7px;height:
                 <div class="choices" role="radiogroup" aria-label="Next token by probability">{{CHOICES}}</div>
               </section>
               <section>
-                <h2>Attention</h2>
-                <p>Switch off a head to see its effect. Dots mark empty slots.</p>
+                {{ATTENTION}}
                 <div class="matrix">
                   <div class="columns"><b></b>{{COLUMNS}}</div>
                   {{HEADS}}
@@ -199,19 +190,19 @@ footer span:last-child::before{content:"";display:inline-block;width:7px;height:
           </div>{{END_PROJECTIONS}}</div>{{END_GATE}}
         </div></div></div>
       </div>
-    </div></div></div></div>
+    {{END_PASSES}}
   </div>
   {{SHUFFLE}}<button type="button">Continue<span aria-hidden="true">→</span></button>
 </div>
 <div class="about">
   <details><summary>Vocabulary · 1,023 words</summary><p class="bank">{{WORDS}}</p></details>
   <details><summary>How it works</summary>
-    <p>Type up to {{MAX_CHARS}} characters. Click Continue or press Tab. One blank font reads the last eight tokens in four passes. Commas and spaces separate words. Periods count as tokens. Unfamiliar words share a single ? token.</p>
+    <p>Type up to {{MAX_CHARS}} characters. Click Continue or press Tab. One blank font reads the last {{WINDOW}} tokens in {{PASS_COUNT}} passes. Commas and spaces separate words. Periods count as tokens. Unfamiliar words share a single ? token.</p>
     <p>CSS scores the vocabulary at each step. The choice and attention map refer to the first prediction. {{EXPLAIN}}</p>
-    <p>The model learned from pairs of neighboring sentences in <a href="https://huggingface.co/datasets/roneneldan/TinyStories">TinyStories</a>. It can repeat itself or lose the thread. Generation ends after the requested number of new periods or {{LIMIT}} tokens. An ellipsis marks that limit. <a href="https://github.com/imranbarbhuiya/aftertype">Read the source</a>.</p>
+    <p>{{TRAINING}} in <a href="https://huggingface.co/datasets/roneneldan/TinyStories">TinyStories</a>. It can repeat itself or lose the thread. Generation ends after the requested number of new periods or {{LIMIT}} tokens. An ellipsis marks that limit. <a href="https://github.com/imranbarbhuiya/aftertype">Read the source</a>.</p>
   </details>
 </div>
-<footer><span>{{COUNT}} parameters · 4 heads · 8-token context</span><span>CSS only · No JavaScript or Wasm</span></footer>
+<footer><span>{{COUNT}} parameters · 4 heads · {{CONTEXT}}-token context</span><span>CSS only · No JavaScript or Wasm</span></footer>
 </main>
 </body>
 </html>

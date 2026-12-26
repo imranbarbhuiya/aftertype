@@ -1,5 +1,5 @@
 <div class="settings">
-  <div class="temps" role="radiogroup" aria-label="Sampling temperature">
+  {{WINDOW_SWITCH}}<div class="temps" role="radiogroup" aria-label="Sampling temperature">
     <b>Temperature</b>
     {{TEMPS}}
   </div>
