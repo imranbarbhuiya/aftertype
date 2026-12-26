@@ -14,11 +14,11 @@ DEFAULT_SEED = 12
 EMIT = [PERIOD, *range(UNKNOWN + 1, VOCAB)]
 
 
-def adjust(i):
+def adjust(i, last):
     """Penalize a word if its most recent generated occurrence had this predecessor."""
     if i <= UNKNOWN:
         return ""
-    return f" - var(--penalty,0) * max(0,1 - abs(var(--before{i},-1) - var(--c7)))"
+    return f" - var(--penalty,0) * max(0,1 - abs(var(--before{i},-1) - var(--c{last})))"
 
 
 def bounds(rules, declare, units):
@@ -31,24 +31,26 @@ def bounds(rules, declare, units):
     rules.append("}")
 
 
-def bounded_score(rules, i, direct, hidden, ceiling):
+def bounded_score(rules, i, direct, hidden, ceiling, last):
     # ReLU outputs are nonnegative, so the largest positive coefficient
     # times their sum bounds the whole hidden contribution. Repeat penalties
     # only decrease it. Always compute the full distribution on the first step.
     rules.append(f"  --d{i}:{direct};")
     upper = f"calc(var(--d{i}) + var(--mass) * {ceiling:.10g})"
-    exact = f"calc(var(--d{i}) + {hidden}{adjust(i)})"
+    exact = f"calc(var(--d{i}) + {hidden}{adjust(i, last)})"
     return f"if(style(--later:1) and style(--floor > {upper}):var(--floor);else:{exact})"
 
 
-def sampler(rules, declare):
-    # The input window rolls over after eight tokens, but each word can retain
+def sampler(rules, declare, last):
+    # Even after a word leaves the input window, it can retain
     # the previous token from its last use for the full run.
     rules.append(f"main:has(#reduce:checked){{--penalty:{PENALTY}}}")
     # Reparse the calculated ID before querying large integer values.
     rules.append(".step{" + declare("remember", "var(--winner)", "integer") + "}")
     for i in EMIT[1:]:
-        rules.append(f"@container style(--remember:{i}){{.advance{{--before{i}:var(--old7)}}}}")
+        rules.append(
+            f"@container style(--remember:{i}){{.advance{{--before{i}:var(--old{last})}}}}"
+        )
     for i, temp in enumerate(TEMPERATURES[1:], 1):
         rules.append(f"main:has(#temp{i}:checked){{--temperature:{temp};--level:{i}}}")
     for i in (1, 2, 3):

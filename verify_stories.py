@@ -2,7 +2,7 @@
 # requires-python = ">=3.12"
 # dependencies = ["numpy==2.5.5"]
 # ///
-"""Run the real four-pass input and compare the CSS network with Python."""
+"""Run the real input reader and compare the CSS network with Python."""
 
 import argparse
 import re
@@ -11,7 +11,8 @@ from pathlib import Path
 import numpy as np
 
 import checkpoint
-from stories import MODEL, predict, tokenize
+import long_stories
+import stories
 from story import CONTEXT, LIMIT, PAD, lookup
 from story.sampling import LONG_LIMIT, PENALTY
 from verify_sentences import checks
@@ -32,24 +33,47 @@ SAMPLES = (
 )
 
 
-def generate(path, sample=False):
+LONG_SAMPLES = (
+    ("Lily went to the park with Max. She saw a little dog. The dog", 12, 0.9, True, 4),
+    (
+        "Tim had a little toy. One day there was a big dog in the house. It ran to the door and wanted to play. The little dog looked at",
+        42,
+        1.2,
+        False,
+        1,
+    ),
+    (
+        "Lily had a little toy. One day there was a big dog in the house. It ran to the door and wanted to play. The little dog looked at",
+        42,
+        1.2,
+        False,
+        1,
+    ),
+)
+
+
+def generate(path, sample=False, extended=False):
     # Reuse the page's font, selectors, native input and measurement wrappers.
     # Match several fields with the same specificity as the original ID.
-    page = Path("index.html" if sample else "stories.html").read_text()
+    sample = sample or extended
+    reference = long_stories if extended else stories
+    context = long_stories.CONTEXT if extended else CONTEXT
+    page = Path("long.html" if extended else "index.html" if sample else "stories.html").read_text()
     head = page.split("</head>", 1)[0].replace("#prompt", ":is(.probe,#prompt)")
     start = page[page.index('<div class="workbench">') : page.index('<p class="help"')]
     start = start.replace('id="prompt"', 'class="probe" inert').replace(
         'aria-describedby="help"', ""
     )
     end = "</div>" * start.count("<div")
-    data = checkpoint.read(MODEL)
+    data = long_stories.load() if extended else checkpoint.read(stories.MODEL)
     words = data["words"]
     tables = [np.array(t) for t in data["tables"]]
     params = checkpoint.decode(data["weights"])
     rows = []
     steps = 0
+    samples = LONG_SAMPLES if extended else SAMPLES
     cases = (
-        [(s, None, seed, t, reduce, n) for s, seed, t, reduce, n in SAMPLES]
+        [(s, None, seed, t, reduce, n) for s, seed, t, reduce, n in samples]
         if sample
         else [(s, rank, None, 0, False, 2) for s, rank in CASES]
     )
@@ -60,17 +84,17 @@ def generate(path, sample=False):
                 "temperature": temp,
                 "reduce": reduce,
                 "sentences": n,
-                "limit": LONG_LIMIT,
+                "limit": long_stories.LIMIT if extended else LONG_LIMIT,
             }
             if sample
             else {"limit": LIMIT}
         )
-        trace = predict(params, tables, words, prompt, rank, **options)
+        trace = reference.predict(params, tables, words, prompt, rank, **options)
         steps += len(trace)
-        ids = ([PAD] * CONTEXT + tokenize(words, prompt))[-CONTEXT:]
+        ids = ([PAD] * context + reference.tokenize(words, prompt))[-context:]
         content = checks(trace, rank, ids)
         if sample:
-            content = lookup.prompt_layers() + content + "</div>" * (CONTEXT - 1)
+            content = lookup.prompt_layers(context) + content + "</div>" * (context - 1)
         row = re.sub(r'value="[^"]+"', f'value="{prompt}"', start)
         settings = (
             f"--state:{seed};--temperature:{temp};--penalty:{PENALTY if reduce else 0}"
@@ -89,9 +113,9 @@ main {{--on0:1;--on1:1;--on2:1;--on3:1}}
 b::before {{counter-reset:token var(--winner);content:" ✗ " counter(token,word);color:#b00}}
 @container style(--ok:1) {{b::before {{content:" ✓ " counter(token,word);color:#086244}}}}
 </style></head><body><main>{enable}<h1>Story checks</h1>
-<p>Expect {steps} green checks. Each case tests the eight input positions, the
+<p>Expect {steps} green checks. Each case tests all {context} input positions, the
 first 1,026 probabilities and the top three IDs. Each step tests the winner and
-32 attention values. Absolute tolerance is 0.00005.</p>
+{context * 4} attention values. Absolute tolerance is 0.00005.</p>
 {"".join(rows)}</main></body></html>"""
     path.write_text(html)
     print(f"Open {path} in Chrome. Expect {steps} green checks.")
@@ -99,10 +123,10 @@ first 1,026 probabilities and the top three IDs. Each step tests the winner and
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--sample", action="store_true", help="Check the latest homepage sampler")
+    version = parser.add_mutually_exclusive_group()
+    version.add_argument("--sample", action="store_true", help="Check the homepage sampler")
+    version.add_argument("--long", action="store_true", help="Check the 32-token model")
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
-    generate(
-        args.out or Path("check-sampling.html" if args.sample else "check-stories.html"),
-        args.sample,
-    )
+    label = "long" if args.long else "sampling" if args.sample else "stories"
+    generate(args.out or Path(f"check-{label}.html"), args.sample, args.long)

@@ -69,13 +69,13 @@ def evaluate(p, tables, train, test):
     print(f"Perplexity: {np.exp(nll / len(test)):.3f}")
 
 
-def tokenize(words, prompt):
-    if len(prompt) > MAX_CHARS or not re.fullmatch(PROMPT, prompt):
+def tokenize(words, prompt, *, context=CONTEXT, max_chars=MAX_CHARS):
+    if len(prompt) > max_chars or not re.fullmatch(PROMPT, prompt):
         raise ValueError(
-            "Use up to 120 ASCII letters, spaces, commas or periods, including a token"
+            f"Use up to {max_chars} ASCII letters, spaces, commas or periods, including a token"
         )
     ids = {w: i for i, w in enumerate(words)}
-    return [ids.get(w, UNKNOWN) for w in re.findall(r"[a-z]+|\.", prompt.lower())][-CONTEXT:]
+    return [ids.get(w, UNKNOWN) for w in re.findall(r"[a-z]+|\.", prompt.lower())][-context:]
 
 
 def predict(
@@ -91,20 +91,28 @@ def predict(
     reduce=False,
     sentences=2,
     limit=LONG_LIMIT,
+    max_chars=MAX_CHARS,
+    lengths=(1, 2, 4),
+    window=None,
 ):
     """Choose a rank at the opening or draw from the model at every step."""
     if rank not in (None, 1, 2, 3):
         raise ValueError("Choose a rank from 1 to 3")
     if temperature not in TEMPERATURES or not 1 <= seed < MODULUS:
         raise ValueError("Invalid temperature or seed")
-    if sentences not in (1, 2, 4):
-        raise ValueError("Generate one, two or four sentences")
-    ids = tokenize(words, prompt)
+    if sentences not in lengths:
+        raise ValueError(f"Sentence count must be one of {lengths}")
+    context = len(p["pos"])
+    window = context if window is None else window
+    if window not in (CONTEXT, context):
+        raise ValueError(f"Choose a context of {CONTEXT} or {context} tokens")
+    ids = tokenize(words, prompt, context=context, max_chars=max_chars)
     trace = []
     count = 0
     before = np.full(VOCAB, -1, dtype=int)
     for step in range(limit):
-        x = np.array([([PAD] * CONTEXT + ids)[-CONTEXT:]], dtype=np.int32)
+        x = np.array([([PAD] * context + ids)[-context:]], dtype=np.int32)
+        x[:, :-window] = PAD
         y, attention = forward(p, x, heads=heads, suffixes=lookup(x, tables, VOCAB))
         scores = y[0].copy()
         scores[[PAD, UNKNOWN]] = 0
