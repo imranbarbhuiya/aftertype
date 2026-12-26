@@ -20,6 +20,9 @@ from story import (
     PROMPT,
     UNKNOWN,
     VOCAB,
+    depth,
+    depth_css,
+    depth_ui,
     long,
     lookup,
     reader,
@@ -29,7 +32,8 @@ from story import (
 
 
 def css(data, classic):
-    context = len(data["weights"]["pos"]["values"])
+    deep = "pos0" in data["weights"]
+    context = depth.CONTEXT if deep else len(data["weights"]["pos"]["values"])
     extended = context == long.CONTEXT
     stop = 8 if extended else 2 if classic else 4
     typed = {f"{prefix}{i}": "integer" for prefix in ("slot", "c") for i in range(context)}
@@ -50,7 +54,7 @@ def css(data, classic):
         # context, attention, UI values and outputs needed by descendants.
         if (
             not classic
-            and not name.startswith(("top", "prob", "a"))
+            and not name.startswith(("top", "prob", "a", "lo"))
             and name not in {"winner", "state", "draw", "remember"}
         ):
             local.add(name)
@@ -66,7 +70,7 @@ def css(data, classic):
         + str(stop)
         + "){.advance{content-visibility:hidden;display:inline-block;width:0;height:0}.truncated{display:none}}",
     ]
-    if extended:
+    if extended and not deep:
         # Resolve each newly unpacked key and value once. Otherwise the
         # 31 shifts retain calc() text and reparse it in every attention sum.
         channels = len(data["weights"]["skip"]["values"][0])
@@ -77,20 +81,23 @@ def css(data, classic):
         rules.extend(long.memory(data["weights"]))
     for h in range(4):
         rules.append(f"main:has(#head{h}:checked){{--on{h}:1}}")
-    if classic:
-        rules.extend(suffix_rules(data["tables"], data["weights"], VOCAB))
+    if deep:
+        depth_css.network(data["weights"], data["words"], rules, declare, typed, local)
     else:
-        typed["token"] = "integer"
-        rules.extend(lookup.suffix_rules(data["tables"], data["weights"], typed, context))
-    network(
-        data["weights"],
-        rules,
-        declare,
-        choices=3,
-        exclude=(PAD, UNKNOWN),
-        lookup=None if classic else lookup,
-        sampler=None if classic else sampling,
-    )
+        if classic:
+            rules.extend(suffix_rules(data["tables"], data["weights"], VOCAB))
+        else:
+            typed["token"] = "integer"
+            rules.extend(lookup.suffix_rules(data["tables"], data["weights"], typed, context))
+        network(
+            data["weights"],
+            rules,
+            declare,
+            choices=3,
+            exclude=(PAD, UNKNOWN),
+            lookup=None if classic else lookup,
+            sampler=None if classic else sampling,
+        )
     if not classic:
         sampling.sampler(rules, declare, context - 1)
         for i in range(1, 4):
@@ -105,13 +112,25 @@ def css(data, classic):
     return model.replace(" * ", "*").replace(" / ", "/").replace(", ", ",").replace(": ", ":")
 
 
-def build(dest, *, classic=False, extended=False):
+def build(dest, *, classic=False, extended=False, deep=False):
+    extended = extended or deep
     context = long.CONTEXT if extended else CONTEXT
-    limit = long.LIMIT if extended else LIMIT if classic else sampling.LONG_LIMIT
-    data = long.load() if extended else checkpoint.read("story/model.json")
+    limit = (
+        depth.LIMIT
+        if deep
+        else long.LIMIT
+        if extended
+        else LIMIT
+        if classic
+        else sampling.LONG_LIMIT
+    )
+    data = (
+        depth.load() if deep else long.load() if extended else checkpoint.read("story/model.json")
+    )
     passes, end_passes = reader.wrappers(context)
     words = data["words"]
-    labels = ["·", ".", "?"] + [w.title() if w in PROPER else w for w in words[3:]]
+    proper = PROPER | depth.NAMES if deep else PROPER
+    labels = ["·", ".", "?"] + [w.title() if w in proper else w for w in words[3:]]
     choices = "".join(
         f'<label style="--id:var(--top{i});--chance:var(--prob{i})">'
         f'<input type="radio" id="rank{i}" name="rank" aria-label="Choice {i}"'
@@ -148,6 +167,7 @@ def build(dest, *, classic=False, extended=False):
         "CONTEXT": context,
         "LAST": context - 1,
         "TITLE": "Stories",
+        "HEAD_LABEL": "4 heads",
         "WINDOW": "eight",
         "PASS_COUNT": "four",
         "HELP": "Only the last eight tokens count. A question mark stands for an unfamiliar word.",
@@ -171,6 +191,7 @@ def build(dest, *, classic=False, extended=False):
         if classic
         else Path("story/settings.html.in").read_text().replace("{{TEMPS}}", temps),
         "WINDOW_SWITCH": "",
+        "NAME_CONTROL": "",
         "CHOICE_TITLE": "<h2>Choose what comes next</h2><p>Pick a word to change the rest of the story.</p>"
         if classic
         else (
@@ -200,7 +221,7 @@ def build(dest, *, classic=False, extended=False):
         ),
         "STORIES_LINK": '<a href="index.html">Stories</a><strong aria-current="page">Two sentences</strong>'
         if classic
-        else '<strong aria-current="page">Stories</strong>',
+        else '<a href="index.html">Stories</a><strong aria-current="page">Sampling</strong>',
         "MODEL": css(data, classic),
         "READER": "\n".join(reader.rules(context, 32 if classic else 1)),
         "LABELS": " ".join(f'"{w}"' for w in labels),
@@ -222,8 +243,9 @@ def build(dest, *, classic=False, extended=False):
     }
     if extended:
         long.customize(fields)
-    elif not classic:
-        fields["STORIES_LINK"] += '<a href="long.html">Long stories</a>'
+        if deep:
+            depth_ui.customize(fields)
+            fields["PROJECTIONS"], fields["END_PROJECTIONS"] = depth_css.layers()
     page = Path("story/page.html.in").read_text()
     for key, value in fields.items():
         page = page.replace("{{" + key + "}}", str(value))
@@ -236,11 +258,20 @@ def build(dest, *, classic=False, extended=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, help="Write the selected page here")
-    parser.add_argument("--long", action="store_true", help="Only build the 32-token version")
+    version = parser.add_mutually_exclusive_group()
+    version.add_argument("--deep", action="store_true", help="Only build the two-block homepage")
+    version.add_argument(
+        "--long", action="store_true", help="Only build the earlier 32-token model"
+    )
+    version.add_argument("--sample", action="store_true", help="Only build the eight-token sampler")
     args = parser.parse_args()
-    if not args.long:
-        build(args.out or Path("index.html"))
-        if not args.out:
-            build(Path("stories.html"), classic=True)
-    if args.long or not args.out:
+    if args.long:
         build(args.out or Path("long.html"), extended=True)
+    elif args.sample:
+        build(args.out or Path("sampling.html"))
+    else:
+        build(args.out or Path("index.html"), deep=True)
+        if not (args.deep or args.out):
+            build(Path("sampling.html"))
+            build(Path("stories.html"), classic=True)
+            build(Path("long.html"), extended=True)

@@ -143,6 +143,12 @@ def network(Q, rules, declare, choices=1, *, exclude=(), lookup=None, sampler=No
             expr = f"calc({direct} + {hidden}{delta})"
         rules.append(declare(f"z{j}", expr))
 
+    readout(rules, declare, V, valid, choices, sampler)
+
+
+def readout(rules, declare, V, valid, choices, sampler):
+    """Select and normalize logits from any CSS model."""
+
     # Bound the number of terms per CSS expression for large vocabularies.
     def reduce_css(name, values, function, peak=None):
         def combine(items):

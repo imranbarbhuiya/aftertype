@@ -4,5 +4,5 @@
     {{TEMPS}}
   </div>
   <label class="reduce"><input id="reduce" type="checkbox" checked>Reduce repeats</label>
-  <span class="run"></span>
+  {{NAME_CONTROL}}<span class="run"></span>
 </div>

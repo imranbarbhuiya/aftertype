@@ -202,7 +202,7 @@ footer span:last-child::before{content:"";display:inline-block;width:7px;height:
     <p>{{TRAINING}} in <a href="https://huggingface.co/datasets/roneneldan/TinyStories">TinyStories</a>. It can repeat itself or lose the thread. Generation ends after the requested number of new periods or {{LIMIT}} tokens. An ellipsis marks that limit. <a href="https://github.com/imranbarbhuiya/aftertype">Read the source</a>.</p>
   </details>
 </div>
-<footer><span>{{COUNT}} parameters · 4 heads · {{CONTEXT}}-token context</span><span>CSS only · No JavaScript or Wasm</span></footer>
+<footer><span>{{COUNT}} parameters · {{HEAD_LABEL}} · {{CONTEXT}}-token context</span><span>CSS only · No JavaScript or Wasm</span></footer>
 </main>
 </body>
 </html>
