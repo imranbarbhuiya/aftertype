@@ -4385,12 +4385,12 @@ form:has(:is(#cue,#target):invalid) .actions{pointer-events:none;opacity:.45}
 .readback .row label{font-size:19px;font-weight:600;letter-spacing:-.5px}
 .reply{min-height:86px;display:flex;align-items:center;font:clamp(29px,3.2vw,38px)/1.2 Georgia,"Times New Roman",serif;letter-spacing:-.7px;padding:15px 0 6px;overflow-wrap:anywhere}
 .ask,.askLetter,.cueLetter{white-space:break-spaces}
-.ask{text-transform:capitalize}
 .askLetter,.cueLetter{color:var(--blue)}
 .empty,.read-wait{font:16px/1.42 "Helvetica Neue",Arial,sans-serif;letter-spacing:0;color:var(--muted)}
 @counter-style letter{system:fixed 0;symbols:"" "a" "b" "c" "d" "e" "f" "g" "h" "i" "j" "k" "l" "m" "n" "o" "p" "q" "r" "s" "t" "u" "v" "w" "x" "y" "z" " " "." "," "'" "!";suffix:""}
+@counter-style initial-letter{system:fixed 0;symbols:"" "A" "B" "C" "D" "E" "F" "G" "H" "I" "J" "K" "L" "M" "N" "O" "P" "Q" "R" "S" "T" "U" "V" "W" "X" "Y" "Z" " " "." "," "'" "!";suffix:""}
 .cueLetter::before{counter-reset:l0 var(--cueLetter0) l1 var(--cueLetter1) l2 var(--cueLetter2) l3 var(--cueLetter3) l4 var(--cueLetter4) l5 var(--cueLetter5) l6 var(--cueLetter6) l7 var(--cueLetter7);content:counter(l0,letter) counter(l1,letter) counter(l2,letter) counter(l3,letter) counter(l4,letter) counter(l5,letter) counter(l6,letter) counter(l7,letter)}
-.ask::before{counter-reset:l0 var(--ask0) l1 var(--ask1) l2 var(--ask2) l3 var(--ask3) l4 var(--ask4) l5 var(--ask5) l6 var(--ask6) l7 var(--ask7);content:counter(l0,letter) counter(l1,letter) counter(l2,letter) counter(l3,letter) counter(l4,letter) counter(l5,letter) counter(l6,letter) counter(l7,letter)}
+.ask::before{counter-reset:l0 var(--ask0) l1 var(--ask1) l2 var(--ask2) l3 var(--ask3) l4 var(--ask4) l5 var(--ask5) l6 var(--ask6) l7 var(--ask7);content:counter(l0,initial-letter) counter(l1,letter) counter(l2,letter) counter(l3,letter) counter(l4,letter) counter(l5,letter) counter(l6,letter) counter(l7,letter)}
 .askLetter::before{counter-reset:l0 var(--askLetter0) l1 var(--askLetter1) l2 var(--askLetter2) l3 var(--askLetter3) l4 var(--askLetter4) l5 var(--askLetter5) l6 var(--askLetter6) l7 var(--askLetter7);content:counter(l0,letter) counter(l1,letter) counter(l2,letter) counter(l3,letter) counter(l4,letter) counter(l5,letter) counter(l6,letter) counter(l7,letter)}
 @container style(--askKnown:1){.answer{display:inline}.empty{display:none}}
 @container not style(--askReady:1){.read-wait{display:inline}.empty,.answer{display:none}}

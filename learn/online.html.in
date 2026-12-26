@@ -93,10 +93,10 @@ form:has(:is(#cue,#target):invalid) .actions{pointer-events:none;opacity:.45}
 .readback .row label{font-size:19px;font-weight:600;letter-spacing:-.5px}
 .reply{min-height:86px;display:flex;align-items:center;font:clamp(29px,3.2vw,38px)/1.2 Georgia,"Times New Roman",serif;letter-spacing:-.7px;padding:15px 0 6px;overflow-wrap:anywhere}
 .ask,.askLetter,.cueLetter{white-space:break-spaces}
-.ask{text-transform:capitalize}
 .askLetter,.cueLetter{color:var(--blue)}
 .empty,.read-wait{font:16px/1.42 "Helvetica Neue",Arial,sans-serif;letter-spacing:0;color:var(--muted)}
 @counter-style letter{system:fixed 0;symbols:"" {{SYMBOLS}};suffix:""}
+@counter-style initial-letter{system:fixed 0;symbols:"" {{CAPITALS}};suffix:""}
 {{SPELL}}
 @container style(--askKnown:1){.answer{display:inline}.empty{display:none}}
 @container not style(--askReady:1){.read-wait{display:inline}.empty,.answer{display:none}}

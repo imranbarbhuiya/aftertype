@@ -62,9 +62,12 @@ def menu(name, label, choices):
 
 def spell(name, letter):
     reset = " ".join(f"l{i} var(--{name}{letter}{i})" for i in range(WIDTH))
+    # Safari can capitalize individual counters in the middle of a word.
+    # Give only the first character of the name a capitalized alphabet.
+    first = "initial-letter" if not letter else "letter"
     return (
-        f".{name}{letter}::before{{counter-reset:{reset};content:"
-        + " ".join(f"counter(l{i},letter)" for i in range(WIDTH))
+        f".{name}{letter}::before{{counter-reset:{reset};content:counter(l0,{first}) "
+        + " ".join(f"counter(l{i},letter)" for i in range(1, WIDTH))
         + "}"
     )
 
@@ -77,6 +80,7 @@ def render():
         "MARKERS": markers,
         "FONT": char_input.css(CAPACITIES, box="left:var(--left);width:var(--field);"),
         "SYMBOLS": " ".join(f'"{ch}"' for ch in ALPHABET),
+        "CAPITALS": " ".join(f'"{ch}"' for ch in ALPHABET.upper()),
         "SPELL": "\n".join(
             [spell("cue", "Letter"), spell("ask", ""), spell("ask", "Letter")]
         ),
