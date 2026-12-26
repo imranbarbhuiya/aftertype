@@ -8,3 +8,4 @@ check-sentences.html
 .wrangler/
 dist/
 check-stories.html
+check-sampling.html

@@ -152,6 +152,7 @@ footer span:last-child::before{content:"";display:inline-block;width:7px;height:
   footer{font-size:12px;flex-direction:column;align-items:flex-start}
 }
 @media(max-width:460px){.mark{display:none}.brand{font-size:22px}.tools{justify-content:center}}
+{{SAMPLING_CSS}}
 </style>
 </head>
 <body>
@@ -165,26 +166,25 @@ footer span:last-child::before{content:"";display:inline-block;width:7px;height:
     <div class="pass1"><div class="pass2"><div class="pass3"><div class="pass4">
       <div class="rail">
         <label class="reading" aria-hidden="true" for="prompt">Reading…</label>
-        <input id="prompt" type="text" required pattern="{{PATTERN}}" maxlength="{{MAX_CHARS}}" value="Tim saw a big" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="Start a story" aria-label="Story opening" aria-describedby="help">
+        <input id="prompt" type="text" required pattern="{{PATTERN}}" maxlength="{{MAX_CHARS}}" value="{{OPENING}}" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="Start a story" aria-label="Story opening" aria-describedby="help">
         <div class="measure"><div class="capture"><div class="decode">
           <p class="help" id="help"></p>
           <div class="wait" role="status"></div>
-          <div class="engine"><div class="step first">
+          {{GATE}}<div class="engine"><div class="step first">
             <div class="sheet">
               <div class="tools">
                 <div class="legend"><span>Model input</span><span>Prediction</span></div>
                 <div class="modes" role="radiogroup" aria-label="Generate up to">
                   <label><input type="radio" id="word" name="mode"><span>Next token</span></label>
                   <label><input type="radio" id="sentence" name="mode"><span>One sentence</span></label>
-                  <label><input type="radio" id="story" name="mode" checked><span>Two sentences</span></label>
+                  <label><input type="radio" id="story" name="mode" checked><span>Two sentences</span></label>{{LONG}}
                 </div>
               </div>
-              <div class="linebox"><div class="line" aria-live="polite">{{PREFIX}}{{SUFFIX}}</div></div>
+              <div class="linebox"><div class="line" aria-live="polite">{{PREFIX}}{{SUFFIX}}</div></div>{{SETTINGS}}
             </div>
             <div class="panels">
               <section>
-                <h2>Choose what comes next</h2>
-                <p>Pick a word to change the rest of the story.</p>
+                {{CHOICE_TITLE}}
                 <div class="choices" role="radiogroup" aria-label="Next token by probability">{{CHOICES}}</div>
               </section>
               <section>
@@ -196,18 +196,18 @@ footer span:last-child::before{content:"";display:inline-block;width:7px;height:
                 </div>
               </section>
             </div>
-          </div></div>
+          </div></div>{{END_GATE}}
         </div></div></div>
       </div>
     </div></div></div></div>
   </div>
-  <button type="button">Continue<span aria-hidden="true">→</span></button>
+  {{SHUFFLE}}<button type="button">Continue<span aria-hidden="true">→</span></button>
 </div>
 <div class="about">
   <details><summary>Vocabulary · 1,023 words</summary><p class="bank">{{WORDS}}</p></details>
   <details><summary>How it works</summary>
     <p>Type up to {{MAX_CHARS}} characters. Click Continue or press Tab. One blank font reads the last eight tokens in four passes. Commas and spaces separate words. Periods count as tokens. Unfamiliar words share a single ? token.</p>
-    <p>CSS scores the vocabulary at each step. The choice and attention map refer to the first prediction. The selected rank stays active when you change the opening. Later steps take the highest score and move the context forward by one token.</p>
+    <p>CSS scores the vocabulary at each step. The choice and attention map refer to the first prediction. {{EXPLAIN}}</p>
     <p>The model learned from pairs of neighboring sentences in <a href="https://huggingface.co/datasets/roneneldan/TinyStories">TinyStories</a>. It can repeat itself or lose the thread. Generation ends after the requested number of new periods or {{LIMIT}} tokens. An ellipsis marks that limit. <a href="https://github.com/imranbarbhuiya/aftertype">Read the source</a>.</p>
   </details>
 </div>

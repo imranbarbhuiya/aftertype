@@ -40,7 +40,7 @@ def checks(trace, rank, context=None):
             "max(" + ",".join(terms[j : j + 128]) + ")" for j in range(0, len(terms), 128)
         )
         check = f"--ok:calc(1 - sign(max(0,max({errors}) - 0.00005)))"
-        override = f"--winner:var(--top{rank});" if i == 0 else ""
+        override = f"--winner:var(--top{rank});" if i == 0 and rank is not None else ""
         more = f'<span class="advance">{content}</span>' if content else ""
         content = (
             f'<span class="step{" first" if i == 0 else ""}" style="{override}{check}">'

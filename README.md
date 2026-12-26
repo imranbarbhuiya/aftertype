@@ -2,19 +2,32 @@
 
 **[Write a story](https://aftertype.parbez.me/) · [Earlier attempts](https://aftertype.parbez.me/attempts)**
 
-Aftertype runs three trained language models in Chrome’s CSS engine. The largest has **2,120,090 parameters** and reads an eight-token prompt from one ordinary text field. Four attention heads, a hidden layer and the next-token scores all run in the stylesheet. Each demo is a single HTML file you can open offline. There’s no JavaScript, WebAssembly, inference server or separate download for the weights.
+Aftertype runs trained language models in Chrome’s CSS engine. The largest has **2,120,090 parameters**. One text field supplies the prompt. CSS computes attention, next-token probabilities and a new draw for each generated word or period. Each demo is a single HTML file you can open offline. There’s no JavaScript, WebAssembly, inference server or separate download for the weights.
 
 ## Write a story
 
-Open [Stories](https://aftertype.parbez.me/) in desktop Chrome or download [index.html](index.html). Type `Lily found a` and click **Continue** or press Tab.
+Open [Stories](https://aftertype.parbez.me/) in desktop Chrome or download [index.html](index.html). With the opening `Once upon a time there was a little`, select **Four sentences**. The default seed of 12 gives this continuation.
 
-> Lily found a big box. She wanted to see what was inside.
+> Once upon a time there was a little dog named Max. Max liked to play with the toys all day long. One day Max found a big box. He was very excited and wanted to play too.
 
-Choose **small** instead of **big** to change the continuation. Or try `Once upon a time there was a little` to fill all eight positions. The dark text shows what the model read. The blue text is generated one token at a time. Each choice changes the first prediction. Its rank stays selected until you choose another.
+Click **Shuffle** to try another continuation of the same prompt. Or type a new opening, then click **Continue** or press Tab. The dark text shows what the model read. Blue words are generated. Predictions can take several seconds, especially for longer runs.
 
-The field accepts up to 120 characters using A–Z, spaces, commas and periods. Only the last eight tokens reach the network. Commas and spaces separate words. Each period is a token. Words outside the **1,023-word vocabulary** share one learned unknown token, shown as `?`. Your original text stays in the editable field.
+- **Temperature** changes how much weight the model gives alternatives. Try 0.6, 0.9 or 1.2. Off always takes the highest remaining score.
+- **Reduce repeats** lowers the score of a word that last followed the same token. Try `The sun` with temperature off, then toggle the checkbox. This breaks a loop in the second sentence.
+- **First prediction** shows the three highest model probabilities before sampling. Pick a rank to force that first choice across runs. **Auto** lets CSS choose freely, including words outside the top three.
+- **Length** controls when generation stops. Choose a single token or up to one, two or four new periods. An ellipsis means the run hit its 48-token limit. The network learned from pairs of sentences, so four-sentence stories can lose the thread.
 
-Choose **Next token**, **One sentence** or **Two sentences**. The model predicts its own periods and keeps the rolling context across the first one. It stops after the requested number of new periods or 26 predictions, with an ellipsis if it hits the limit. Expect repetition and odd endings. For example, `The sun` can produce the same sentence twice.
+The input accepts up to 120 characters using A–Z, spaces, commas and periods. Only the last eight tokens reach the network. Commas and spaces separate words. Each period is a token. Words outside the **1,023-word vocabulary** share one learned unknown token, shown as `?`. Your original text stays in the editable field.
+
+### Sampling inside CSS
+
+[Shuffle](story/sampling.css) combines a CSS `random()` value with a clock that runs briefly on each activation. Once the clock pauses, the displayed seed stays fixed. Seeds can repeat, and different seeds sometimes produce the same text. The opening example uses a fixed seed so you can reproduce it on a fresh load.
+
+At each step the [sampler](story/sampling.py) advances the seed with `mod(state * 251, 65521)` and divides the result by 65,521 to get a number between zero and one. CSS drops candidates whose probability is at most 10% of the leading candidate’s probability. It scales the remaining scores by temperature and accumulates their weights in blocks of 32. The draw selects the first token whose cumulative weight exceeds its share of the total.
+
+For repeat control, a container style query remembers the preceding token each time a word is generated. If that same token comes up again, the word gets a 2.5-point logit penalty before sampling. Periods are exempt. This memory lasts for the run, even after those words leave the eight-token attention window.
+
+In a [paired Python comparison](compare_sampling.py), 55 of 160 runs contained a repeated three-token sequence with repeat control off, versus 9 with it on. The comparison used the same ten prompts and sixteen seeds, temperature 0.9 and four-sentence mode. The count includes the prompt and periods. This small comparison measures repetition only.
 
 ### How one field supplies eight tokens
 
@@ -27,7 +40,7 @@ Choose **Next token**, **One sentence** or **Two sentences**. The model predicts
 
 The [trainer](stories.py) uses the first 128 MiB of the [TinyStories V2 GPT-4 training file](https://huggingface.co/datasets/roneneldan/TinyStories/tree/f54c09fd23315a6f9c86f9dc80f725de7d8f9c64). It splits at a story boundary near 90%, then builds the vocabulary and context tables on the training side. It keeps adjacent pairs of period-terminated sentences with 4–12 words each, normalizes case and commas, filters to the vocabulary and removes duplicate pairs. This produced 338,561 training pairs and 5,613,102 prediction targets. During training, 3% of word positions in the input are randomly masked as unknown.
 
-Evaluation uses 5,000 distinct held-out pairs after excluding training pairs. Individual sentences can appear in both splits. The complete Lily example above is absent from both sets. With the opening word supplied, every prediction uses the actual preceding tokens. The 83,730 targets include 10,000 periods.
+Evaluation uses 5,000 distinct held-out pairs after excluding training pairs. Individual sentences can appear in both splits. With the opening word supplied, every prediction uses the actual preceding tokens. The 83,730 targets include 10,000 periods.
 
 | Predictor | Correct next tokens | Accuracy |
 | --- | ---: | ---: |
@@ -36,13 +49,19 @@ Evaluation uses 5,000 distinct held-out pairs after excluding training pairs. In
 
 Perplexity was 9.750. This measures next-token prediction on filtered text. Coherence over two generated sentences is a separate challenge. The sentence model below uses a different vocabulary and evaluation set.
 
-In Chrome 159, offline with page scripts disabled, all 235 decisions across 51 states matched the Python reference. Maximum absolute error was below 0.000006 across 52,326 first-step probabilities and 7,520 attention weights. The checks included 10 CSS zoom settings from 50% to 500%, a 390px viewport, unfamiliar words and a mid-read edit. A separate stress test passed 35 interrupted reads. Other engines and zoom settings may behave differently.
+The sampled homepage is 18.51 MB uncompressed. In Chrome 159 with page scripts disabled and networking off, 260 decisions across 36 states matched the Python reference, including four-sentence generation, shuffled seeds, temperature changes, forced ranks and repeat control. Maximum absolute error was below 0.000004 across 36,936 first-step probabilities and 8,320 attention weights. The number of steps can vary when you shuffle. This page can use substantial browser memory. Try **Next token** for a cheaper preview.
 
-The standalone file is 18.05 MB uncompressed. On a shared Apple M3 Mac, the median Chrome style recalculation time across 12 prompt changes in **Next token** mode was 95.5 ms. The median for changing the next-word rank three times on the default two-sentence example was 1.82 seconds. These timings exclude load, layout, painting and time spent waiting between font measurements.
+### Two-sentence version
+
+The [previous version](https://aftertype.parbez.me/stories) uses the same checkpoint and chooses the highest score after the first prediction. It stops after two new periods or 26 tokens. Try `Lily found a` to get “Lily found a big box. She wanted to see what was inside.” This complete pair is absent from the training and evaluation sets.
+
+In the original Chrome 159 offline run with page scripts disabled, all 235 decisions across 51 states matched the Python reference. Maximum absolute error was below 0.000006 across 52,326 first-step probabilities and 7,520 attention weights. The checks included 10 CSS zoom settings from 50% to 500%, a 390px viewport, unfamiliar words and a mid-read edit. A separate stress test passed 35 interrupted reads. Other engines and zoom settings may behave differently.
+
+The two-sentence file is 18.05 MB uncompressed. On a shared Apple M3 Mac, the median Chrome style recalculation time across 12 prompt changes in **Next token** mode was 95.5 ms. The median for changing the next-word rank three times on the default two-sentence example was 1.82 seconds. These timings exclude load, layout, painting and time spent waiting between font measurements.
 
 ## Earlier attempts
 
-[Browse all attempts](https://aftertype.parbez.me/attempts) or open the [first 12,043-parameter prototype](https://aftertype.parbez.me/first), [word completion](https://aftertype.parbez.me/words), [tap-only keyboard](https://aftertype.parbez.me/tap), [sentence model](https://aftertype.parbez.me/sentences) or [two-sentence demo](https://aftertype.parbez.me/stories) directly.
+[Browse all attempts](https://aftertype.parbez.me/attempts) or open the [first 12,043-parameter prototype](https://aftertype.parbez.me/first), [word completion](https://aftertype.parbez.me/words), [tap-only keyboard](https://aftertype.parbez.me/tap), [sentence model](https://aftertype.parbez.me/sentences) or [two-sentence demo](https://aftertype.parbez.me/stories) directly. The first prototype retains the original font metrics. Try 100% zoom or use the on-screen keys if it misreads your input.
 
 ## Generate a sentence
 
@@ -148,7 +167,7 @@ The two models differ in context length (four vs. eight letters), sampling weigh
 
 ### What does a prediction cost?
 
-We measured the change in Chrome’s `RecalcStyleDuration` when replacing the entire first input with a prefix. The figures cover style recalculation only. They exclude page load, layout, paint and automation overhead. This was one run in Chrome 159 on a shared Apple M3 Mac with page scripts disabled. The original model ran from the local HTML file and the current model ran from the live demo.
+We measured the change in Chrome’s `RecalcStyleDuration` when replacing the entire first input with a prefix. The figures cover style recalculation only. They exclude page load, layout, paint and automation overhead. This was one run in Chrome 159 on a shared Apple M3 Mac with page scripts disabled. The original model ran from the local HTML file and the 291,995-parameter model ran from the live word demo.
 
 | Mode | Decisions across 96 updates | Median per update | 95th percentile |
 | --- | ---: | ---: | ---: |
@@ -175,12 +194,16 @@ Python is only used for training, compilation and reference checks. Run these co
 
 ```sh
 uv run --python 3.13 build_stories.py
-uv run --python 3.13 stories.py "Lily found a" "Tim saw a big"
+uv run --python 3.13 stories.py --temperature 0.9 --seed 12 --reduce-repeats --sentences 4 "Once upon a time there was a little"
+uv run --python 3.13 compare_sampling.py
 uv run --python 3.13 test_stories.py
+uv run --python 3.13 verify_stories.py --sample
 uv run --python 3.13 verify_stories.py
 ```
 
-Open `check-stories.html` in Chrome. The five real input fields should produce 60 green checks. They cover all eight decoded IDs, the first-step distribution, the top three choices and each step’s winner and attention values.
+The build writes both `index.html` and `stories.html`. To replay a run, use the seed shown on the page and the same prompt, temperature, length and repeat setting. Add `--rank 1`, `--rank 2` or `--rank 3` for a forced first choice. The CLI assumes all heads are active and prints vocabulary words in lowercase.
+
+Open `check-sampling.html` in Chrome for 62 green checks of the sampled homepage, or `check-stories.html` for 60 checks of the earlier two-sentence version. They cover all eight decoded IDs, the first-step distribution, the top three choices and each step’s winner and attention values.
 
 Run `uv run --python 3.13 stories.py --evaluate` to reproduce the held-out results. To retrain, run `VECLIB_MAXIMUM_THREADS=1 OPENBLAS_NUM_THREADS=1 uv run --python 3.13 stories.py --train`, then rebuild the page. Training replaces [story/model.json](story/model.json). Both commands verify the sample checksum and accept `--corpus /path/to/TinyStoriesV2-GPT4-train.txt` to use a local copy.
 
