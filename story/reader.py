@@ -9,7 +9,7 @@ def wrappers(context):
     return "".join(f'<div class="pass{i}">' for i in passes), "</div>" * len(passes)
 
 
-def rules(context, pass_delay):
+def rules(context, pass_delay, *, recent=None):
     """Capture two IDs per pass and restore the visible editor at the end."""
     passes = wordfont.passes(context)
     phases = " or ".join(f"style(--phase:{i})" for i in passes)
@@ -46,7 +46,7 @@ def rules(context, pass_delay):
         i = context - 2 * phase
         delay = ",".join("0s" if k in (i, i + 1) else "100000000s" for k in range(context))
         yield (
-            f'@container style(--phase:{phase}){{#prompt{{font-feature-settings:"ccmp" 1,"ss{phase:02d}" 1}}'
+            f'@container style(--phase:{phase}){{#prompt{{font-feature-settings:"ccmp" 1,"{wordfont.feature(phase)}" 1}}'
             f".capture{{--slot{i}:round(down,{code} / {VOCAB},1);"
             f"--slot{i + 1}:mod({code},{VOCAB});transition-delay:{delay}}}}}"
         )
@@ -56,7 +56,12 @@ def rules(context, pass_delay):
             f"@container style(--{source}{i - 1}:0) or style(--{source}{i - 1}:1)"
             f"{{.seed:nth-child({i + 1})::before{{content:counter(seed,capital)}}}}"
         )
-    yield ".decode{" + "".join(f"--c{i}:var(--slot{i});" for i in range(context)) + "}"
+    recent = recent or context
+    yield (
+        ".decode{"
+        + "".join(f"--c{i}:var(--slot{i + context - recent});" for i in range(recent))
+        + "}"
+    )
     selectors = ",".join(f".pass{i}" for i in passes)
     reset = ";".join(f"--pass{i}:0" for i in passes)
     yield (

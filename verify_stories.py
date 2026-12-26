@@ -13,8 +13,19 @@ import numpy as np
 import checkpoint
 import deep_stories
 import long_stories
+import memory_stories
 import stories
-from story import CONTEXT, LIMIT, PAD, depth, depth_css, lookup
+from story import (
+    CONTEXT,
+    LIMIT,
+    PAD,
+    depth,
+    depth_css,
+    lookup,
+    memory,
+    memory_css,
+    memory_ui,
+)
 from story.sampling import LONG_LIMIT, PENALTY
 from verify_sentences import checks
 
@@ -76,11 +87,20 @@ def attention_fields(params, ids, trace):
     return fields
 
 
-def generate(path, sample=False, extended=False, deep=False):
+def generate(path, sample=False, extended=False, deep=False, history=False):
     # Reuse the page's font, selectors, native input and measurement wrappers.
     # Match several fields with the same specificity as the original ID.
-    if deep:
-        reference, filename, samples = deep_stories, "index.html", DEEP_SAMPLES
+    if history:
+        deep = True
+        reference, filename = memory_stories, "index.html"
+        samples = (
+            (memory_ui.OPENING, depth.DEFAULT_SEED, 0.9, True, 2),
+            (memory_ui.OPENING.replace("ball", "kite"), 42, 0.6, True, 1),
+            ("Lily " + "a " * 122 + "saw her friend the little", 12, 1.2, False, 2),
+            ("The cat, Xyzzy. Tim saw", 42, 0.9, True, 1),
+        )
+    elif deep:
+        reference, filename, samples = deep_stories, "deep.html", DEEP_SAMPLES
     elif extended:
         reference, filename, samples = long_stories, "long.html", LONG_SAMPLES
     else:
@@ -126,10 +146,16 @@ def generate(path, sample=False, extended=False, deep=False):
         steps += len(trace)
         ids = ([PAD] * context + reference.tokenize(words, prompt))[-context:]
         heads = attention_fields(params, ids, trace) if deep else None
+        if history:
+            prefix = ([PAD] * memory.HISTORY + reference.tokenize(words, prompt))[-memory.HISTORY :]
+            heads[0].update({f"slot{i}": t for i, t in enumerate(prefix)})
         content = checks(trace, rank, ids, head_values=heads)
         if deep:
             layers, end_layers = depth_css.layers()
             content = layers + content + end_layers
+            if history:
+                older, end_older = memory_css.layers()
+                content = older + content + end_older
         elif sample:
             content = lookup.prompt_layers(context) + content + "</div>" * (context - 1)
         row = re.sub(r'value="[^"]+"', f'value="{prompt}"', start)
@@ -152,7 +178,7 @@ main {{--on0:1;--on1:1;--on2:1;--on3:1}}
 b::before {{counter-reset:token var(--winner);content:" ✗ " counter(token,word);color:#b00}}
 @container style(--ok:1) {{b::before {{content:" ✓ " counter(token,word);color:#086244}}}}
 </style></head><body><main>{enable}<h1>Story checks</h1>
-<p>Expect {steps} green checks. Each case tests all {context} input positions, the
+<p>Expect {steps} green checks. Each case tests all {memory.HISTORY if history else context} input positions, the
 first 1,026 probabilities and the top three IDs. Each step tests the winner and
 {sum(depth.WINDOWS) * depth.HEADS if deep else context * 4} attention values. Absolute tolerance is 0.00005.</p>
 {"".join(rows)}</main></body></html>"""
@@ -168,9 +194,20 @@ if __name__ == "__main__":
     version.add_argument(
         "--deep", action="store_true", help="Check both blocks of the deeper model"
     )
+    version.add_argument("--memory", action="store_true", help="Check the 128-token memory model")
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
     label = (
-        "deep" if args.deep else "long" if args.long else "sampling" if args.sample else "stories"
+        "memory"
+        if args.memory
+        else "deep"
+        if args.deep
+        else "long"
+        if args.long
+        else "sampling"
+        if args.sample
+        else "stories"
     )
-    generate(args.out or Path(f"check-{label}.html"), args.sample, args.long, args.deep)
+    generate(
+        args.out or Path(f"check-{label}.html"), args.sample, args.long, args.deep, args.memory
+    )

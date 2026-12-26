@@ -4,9 +4,67 @@
 
 Aftertype runs trained language models in Chrome’s CSS engine. One text field supplies the prompt. CSS computes attention, next-token probabilities and a new draw for each generated word or period. Each demo is a single HTML file you can open offline. There’s no JavaScript, WebAssembly, inference server or separate download for the weights.
 
+## Can CSS remember a story?
+
+Open [Story memory](https://aftertype.parbez.me/) in desktop Chrome or download [index.html](index.html). The new model has **219,123 parameters**. Its two attention blocks still use 32 tokens. A separate learned memory can use the most recent **128 tokens**, including the generated continuation.
+
+[Watch the 27-second demo](https://github.com/user-attachments/assets/6a804331-0834-4167-b9aa-629fdb958001). The recording uses real Chrome output with a pointer overlay and shortened pauses between edits.
+
+https://github.com/user-attachments/assets/6a804331-0834-4167-b9aa-629fdb958001
+
+1. Select **1 token**, set **Temperature** to **Off** and leave **Memory** at **128**. The opening mentions Lily’s ball 42 tokens before the prediction. The model gives `ball` **77.4%**.
+2. Change the first `ball` to `kite` and press Tab. The highest probability moves to `kite` at **35.8%**.
+3. Select **32**. The earlier part fades. With either object, the model now sees exactly the same input and gives the same distribution. Its first choice is `home`.
+
+I chose this example to show the difference. Temperature Off takes the highest score. With sampling enabled the blue text can differ from the first choice. Each word or period counts as one token, including unknown words shown as `?`. The field accepts up to 1,920 characters. Generation stops at the chosen length or 128 new tokens. An ellipsis marks the limit.
+
+### What the browser remembers
+
+- The [blank font](story/wordfont.py) reads two word IDs per measurement. After the first 20 OpenType stylistic sets, it uses 44 character variants. Several shorter glyph substitutions work together to reach the oldest pair in 64 passes.
+- CSS [records the most recent position](story/memory_css.py) of each word. Each word has a learned weight for appearing 33–128 tokens back, another for the latest 32 and an extra adjustment for the last four. A gate driven by the second block scales the first two adjustments.
+- Each token contributes a learned vector of 24 numbers. CSS keeps a running sum, adding the incoming vector and subtracting the one that leaves the window. It sums signed integer weights before applying their scales. A learned projection mixes the normalized sum into the second block’s output. No story text or continuation is stored in the weights as a lookup result.
+- **Reduce repeats** remembers the two tokens preceding a word at its last occurrence in the opening and its last two generated occurrences. After the first prediction, a matching pair costs 3.5 logit points in addition to the existing repeat rule. These sampling controls remember the run separately from the model’s rolling window.
+
+### What improved and what still breaks
+
+The [evaluation](memory_stories.py) uses the same 1,024 held-out passages and 169,754 next-token targets as [Two blocks](#two-blocks-in-a-stylesheet). Each prediction uses the true prefix. The distant subset consists of 23,400 target words last seen 33–128 tokens back. The two Memory rows use identical weights and different history lengths.
+
+| Model | Correct | Top-1 accuracy | Perplexity ↓ | Distant words |
+| --- | ---: | ---: | ---: | ---: |
+| Two blocks | 81,688 | 48.121% | 8.913 | 35.432% |
+| Memory at 32 | 82,853 | 48.808% | 8.628 | 35.115% |
+| Memory at 128 | 84,499 | 49.777% | 7.901 | 45.979% |
+
+Expanding the same model’s memory added 2,542 correct predictions on distant words and lost 896 on other targets, for a net gain of 1,646. Comparing against Two blocks also includes additional training and a different architecture.
+
+For a separate [generation test](compare_memory.py), each model continued ten openings with eight seeds at temperatures 0.9 and 1.2. All runs used eight-sentence mode with both controls enabled. Each count is out of 160 stories.
+
+| Model | Opening subject mentioned after 32 generated tokens | Repeated triple | New name | Hit token cap |
+| --- | ---: | ---: | ---: | ---: |
+| Two blocks | 33 | 88 | 71 | 0 |
+| Memory at 32 | 34 | 47 | 44 | 0 |
+| Memory at 128 | 79 | 64 | 41 | 1 |
+
+The subject check looks for one preselected noun per prompt. Repetition counts any recurring sequence of three tokens including the opening and periods. The name check shares its list with the sampler. These are diagnostics, and reusing a noun alone says little about the plot. The sampler also changed between versions.
+
+On 24 hand-written prompt pairs that changed a single distant cue, the longer memory favored the corresponding answer over the alternative in both versions of 14 pairs. Both shorter models scored zero. Swapping two characters while keeping the same earlier words exposed a limit. The summary loses word order, and the word adjustments share one distance band beyond 32. None of the 12 two-role tests recovered both associations. The model can remember two people and still confuse who owns what.
+
+### Chrome checks and performance
+
+In Chrome 159, offline with page JavaScript disabled, **254 generated tokens across 57 settings** matched the Python reference. The maximum absolute error was below 0.000008 across 58,482 first-step probabilities and 26,436 attention weights. These checks covered all 16 head combinations, both memory lengths, the oldest input position and edits beyond the window. A separate run matched through the 128-token limit and showed the ellipsis.
+
+The extra memory takes time. These are medians of three runs per page in fresh offline Chrome 159 contexts on a shared Apple M3 Mac. The two pages open on different prompts. The edit uses the same opening about Lily losing her ball and both versions produce the same eight tokens.
+
+| Page | First token on open | Two sentences on open | First token after edit | Two sentences after edit |
+| --- | ---: | ---: | ---: | ---: |
+| Two blocks | 1.03 s | 1.49 s (8 tokens) | 0.76 s | 1.24 s |
+| Story memory | 2.54 s | 4.26 s (12 tokens) | 2.18 s | 3.17 s |
+
+The [CSS memory code](story/memory_css.py) copies a measured integer directly into a registered property before matching its ID. In Chrome 159, a registered integer set to `calc(var(--wide) * var(--slot))` with inputs 1 and 678 can serialize as 678 while failing `@container style(--token:678)`. A direct `var(--slot)` copy matches. The opening edit to `kite` exercises this path.
+
 ## Two blocks in a stylesheet
 
-Open [Stories](https://aftertype.parbez.me/) in desktop Chrome or download [index.html](index.html). Edit the opening and press Tab. Try **1 token** to examine a prediction, then **8 sentences** to let it continue. Generation stops at the selected length or 128 new tokens, whichever comes first. An ellipsis marks the token limit. The text field accepts up to 480 characters, including letters, spaces, commas and periods. The last 32 words and periods reach the model. A question mark stands for an unknown word.
+Open [Two blocks](https://aftertype.parbez.me/deep) in desktop Chrome or download [deep.html](deep.html). Edit the opening and press Tab. Try **1 token** to examine a prediction, then **8 sentences** to let it continue. Generation stops at the selected length or 128 new tokens, whichever comes first. An ellipsis marks the token limit. The text field accepts up to 480 characters, including letters, spaces, commas and periods. The last 32 words and periods reach the model. A question mark stands for an unknown word.
 
 The [two-block transformer](story/depth.py) learns from scratch using the same vocabulary as the earlier story models. It replaces the large suffix tables with two rounds of causal attention and feed-forward computation. Each block uses four attention heads, a 64-channel residual stream, RMS normalization and a 128-unit ReLU layer.
 
@@ -20,7 +78,7 @@ The [CSS compiler](story/depth_css.py) folds the projections that depend on only
 
 ### Does it tell a better story?
 
-Try the opening about Lily losing her blue ball. The homepage gives `ball` **67.9%**, up from **51.1%** on [Long stories](https://aftertype.parbez.me/long). On a fresh load, choose **1.2** and **8 sentences**. At seed 27164 the model introduces Tim, who thinks he can help Lily find the ball. By the seventh sentence it has switched to two birds.
+Try the opening about Lily losing her blue ball. Two blocks gives `ball` **67.9%**, up from **51.1%** on [Long stories](https://aftertype.parbez.me/long). On a fresh load, choose **1.2** and **8 sentences**. At seed 27164 the model introduces Tim, who thinks he can help Lily find the ball. By the seventh sentence it has switched to two birds.
 
 I tested both models on the same 169,754 positions in 1,024 held-out TinyStories passages. Each prediction used the real preceding tokens. The [evaluation below](#testing-the-extra-context) defines the split and the subset of words last seen 9–32 tokens back.
 
@@ -38,13 +96,13 @@ The [free-running comparison](compare_depth.py) uses ten openings, eight seeds, 
 | Long stories, 96-token limit | 94 | 66 | 0 |
 | Two blocks with the earlier sampler, 96 | 100 | 83 | 4 |
 | Two blocks with both new controls, 96 | 88 | 70 | 5 |
-| Homepage defaults for both controls, 128 | 88 | 71 | 0 |
+| Two blocks with both controls, 128 | 88 | 71 | 0 |
 
 ### Browser checks and speed
 
 In offline Chrome 159 with JavaScript disabled, **286 generated tokens across 51 states** matched the [Python reference](deep_stories.py). The maximum absolute difference was below 0.000015 across 52,326 first-step probabilities and 27,456 second-block attention weights. A separate 109-token run also matched through the eighth period.
 
-The 9.65 MB homepage took a median **0.91 s** to show its first token and **1.34 s** to lay out the default eight-token continuation. The previous homepage took **0.34 s** and **0.81 s** for its own 15-token example. These are three local runs per page in fresh Chrome 159 contexts on a shared Apple M3 Mac. They exclude download time. The examples differ in prompt, seed and output length.
+The 9.65 MB Two blocks page took a median **0.91 s** to show its first token and **1.34 s** to lay out the default eight-token continuation. The earlier Sampling page took **0.34 s** and **0.81 s** for its own 15-token example. These are three local runs per page in fresh Chrome 159 contexts on a shared Apple M3 Mac. They exclude download time. The examples differ in prompt, seed and output length.
 
 ## Long stories and the context switch
 
@@ -146,7 +204,7 @@ In a separate local Chrome 159 run with page scripts and networking disabled, al
 
 The demo can still use substantial browser memory. Try **Next token** for a cheaper preview.
 
-**Hosting note.** The homepage, [Sampling](https://aftertype.parbez.me/sampling) and [Long stories](https://aftertype.parbez.me/long) allow HTTP compression. On Cloudflare, a configuration rule disables Real User Monitoring for the exact hostname `aftertype.parbez.me` so the edge does not inject an analytics script. If you host a copy with automatic analytics, disable injection for your hostname or keep `no-transform` on all three pages too. The [earlier demos](_headers) still use `no-transform`.
+**Hosting note.** The homepage, [Two blocks](https://aftertype.parbez.me/deep), [Sampling](https://aftertype.parbez.me/sampling) and [Long stories](https://aftertype.parbez.me/long) allow HTTP compression. On Cloudflare, a configuration rule disables Real User Monitoring for the exact hostname `aftertype.parbez.me` so the edge does not inject an analytics script. If you host a copy with automatic analytics, disable injection for your hostname or keep `no-transform` on all four pages too. The [earlier demos](_headers) still use `no-transform`.
 
 ### Two-sentence version
 
@@ -158,7 +216,7 @@ The two-sentence file is 18.05 MB uncompressed. On a shared Apple M3 Mac, the me
 
 ## Earlier attempts
 
-[Browse all attempts](https://aftertype.parbez.me/attempts) or open the [first 12,043-parameter prototype](https://aftertype.parbez.me/first), [word completion](https://aftertype.parbez.me/words), [tap-only keyboard](https://aftertype.parbez.me/tap), [sentence model](https://aftertype.parbez.me/sentences) [two-sentence demo](https://aftertype.parbez.me/stories), [sampling](https://aftertype.parbez.me/sampling) or [long stories](https://aftertype.parbez.me/long) directly. The first prototype retains the original font metrics. Try 100% zoom or use the on-screen keys if it misreads your input.
+[Browse all attempts](https://aftertype.parbez.me/attempts) or open the [first 12,043-parameter prototype](https://aftertype.parbez.me/first), [word completion](https://aftertype.parbez.me/words), [tap-only keyboard](https://aftertype.parbez.me/tap), [sentence model](https://aftertype.parbez.me/sentences), [two-sentence demo](https://aftertype.parbez.me/stories), [sampling](https://aftertype.parbez.me/sampling), [long stories](https://aftertype.parbez.me/long) or [two blocks](https://aftertype.parbez.me/deep) directly. The first prototype retains the original font metrics. Try 100% zoom or use the on-screen keys if it misreads your input.
 
 ## Generate a sentence
 
@@ -287,6 +345,18 @@ This is a word completer. It can invent spellings and has no sentence context. T
 
 Python is only used for training, compilation and reference checks. Run these commands from the repository root with uv installed. The supplied checkpoints are sufficient to build the model demos. The [archive](attempts.html) and [original prototype](first.html) are static files.
 
+### Story memory
+
+```sh
+uv run --python 3.13 build_stories.py --memory
+uv run --python 3.13 memory_stories.py --evaluate
+uv run --python 3.13 compare_memory.py --stories
+uv run --python 3.13 test_memory.py
+uv run --python 3.13 verify_stories.py --memory
+```
+
+Open `check-memory.html` in Chrome for the reader, first distribution, both attention maps and generated IDs. Use `memory_stories.py --short` with a prompt to try the 32-token setting. The [trainer](train_memory.py) starts from the Two blocks checkpoint. On Apple silicon, `uv run --python 3.13 train_memory.py` fine-tunes the full network for 8,000 steps using 12 chunks of 193 tokens per step from the training side of the pinned corpus. Both attention and memory reset at story boundaries. Training uses MLX. Compilation and reference inference work without it.
+
 ### Two blocks
 
 ```sh
@@ -300,7 +370,7 @@ uv run --python 3.13 test_depth.py
 uv run --python 3.13 verify_stories.py --deep
 ```
 
-Open `check-deep.html` in Chrome to check the decoded inputs, first distribution, top three IDs, generated tokens and both attention maps. The [NumPy reference](deep_stories.py) uses the same quantized checkpoint as CSS. Its defaults are seed 27164, temperature 0.9 and both controls enabled. Use `--no-reduce` or `--allow-names` to switch them off independently. The comparison script uses a shared 96-token limit by default. Use `--full-length` to reproduce the homepage limit.
+Open `check-deep.html` in Chrome to check the decoded inputs, first distribution, top three IDs, generated tokens and both attention maps. The [NumPy reference](deep_stories.py) uses the same quantized checkpoint as CSS. Its defaults are seed 27164, temperature 0.9 and both controls enabled. Use `--no-reduce` or `--allow-names` to switch them off independently. The comparison script uses a shared 96-token limit by default. Use `--full-length` to reproduce the Two blocks limit.
 
 Only retraining needs Apple silicon and MLX. Run `uv run --python 3.13 train_depth.py` to replace [story/deep.json](story/deep.json), then rebuild. The [trainer](train_depth.py) uses the vocabulary from Stories and the training side of the same pinned 128 MiB sample. Each of 16,000 steps samples 48 chunks of 65 tokens with replacement. Each chunk gives up to 64 predictions. The loss skips unknown targets and story boundaries. The trainer and evaluator accept `--corpus` for a local copy.
 
@@ -315,7 +385,7 @@ uv run --python 3.13 verify_stories.py --sample
 uv run --python 3.13 verify_stories.py
 ```
 
-The build writes `index.html`, `sampling.html`, `stories.html` and `long.html`. To replay a run, use the seed shown on the page and the same prompt, temperature, length and repeat setting. Add `--rank 1`, `--rank 2` or `--rank 3` for a forced first choice. The CLI assumes all heads are active and prints vocabulary words in lowercase.
+The build writes `index.html`, `deep.html`, `sampling.html`, `stories.html` and `long.html`. To replay a run, use the seed shown on the page and the same prompt, temperature, length and repeat setting. Add `--rank 1`, `--rank 2` or `--rank 3` for a forced first choice. The CLI assumes all heads are active and prints vocabulary words in lowercase.
 
 Open `check-sampling.html` in Chrome for 62 green checks of the eight-token sampler, or `check-stories.html` for 60 checks of the earlier two-sentence version. They cover all eight decoded IDs, the first-step distribution, the top three choices and each step’s winner and attention values.
 

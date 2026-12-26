@@ -25,6 +25,8 @@ from story import (
     depth_ui,
     long,
     lookup,
+    memory,
+    memory_ui,
     reader,
     sampling,
     wordfont,
@@ -112,7 +114,8 @@ def css(data, classic):
     return model.replace(" * ", "*").replace(" / ", "/").replace(", ", ",").replace(": ", ":")
 
 
-def build(dest, *, classic=False, extended=False, deep=False):
+def build(dest, *, classic=False, extended=False, deep=False, history=False):
+    deep = deep or history
     extended = extended or deep
     context = long.CONTEXT if extended else CONTEXT
     limit = (
@@ -124,10 +127,14 @@ def build(dest, *, classic=False, extended=False, deep=False):
         if classic
         else sampling.LONG_LIMIT
     )
-    data = (
-        depth.load() if deep else long.load() if extended else checkpoint.read("story/model.json")
-    )
-    passes, end_passes = reader.wrappers(context)
+    if history:
+        data = memory.load()
+    elif deep:
+        data = depth.load()
+    else:
+        data = long.load() if extended else checkpoint.read("story/model.json")
+    slots = memory.HISTORY if history else context
+    passes, end_passes = reader.wrappers(slots)
     words = data["words"]
     proper = PROPER | depth.NAMES if deep else PROPER
     labels = ["·", ".", "?"] + [w.title() if w in proper else w for w in words[3:]]
@@ -148,11 +155,17 @@ def build(dest, *, classic=False, extended=False, deep=False):
             f'<label class="head"><span><input type="checkbox" id="head{h}" checked>Head {h + 1}</span>{cells}</label>'
         )
     suffix = '<span class="glyph"></span><span class="truncated" title="Generation limit reached">…</span>'
+    # Share the reveal and model element on the longer reader to stay below
+    # the HTML parser's nesting limit on the 128th generation step.
+    wrapper = (
+        '<span class="reveal step">' if history else '<span class="reveal"><span class="step">'
+    )
     for _ in range(limit - 1):
         suffix = (
-            '<span class="glyph"></span><span class="advance"><span class="reveal"><span class="step">'
+            '<span class="glyph"></span><span class="advance">'
+            + wrapper
             + suffix
-            + "</span></span></span>"
+            + "</span>" * (2 if history else 3)
         )
     count = sum(count_values(x["values"]) for x in data["weights"].values())
     temps = "".join(
@@ -168,6 +181,7 @@ def build(dest, *, classic=False, extended=False, deep=False):
         "LAST": context - 1,
         "TITLE": "Stories",
         "HEAD_LABEL": "4 heads",
+        "SOURCE_LINK": "",
         "WINDOW": "eight",
         "PASS_COUNT": "four",
         "HELP": "Only the last eight tokens count. A question mark stands for an unfamiliar word.",
@@ -223,7 +237,7 @@ def build(dest, *, classic=False, extended=False, deep=False):
         if classic
         else '<a href="index.html">Stories</a><strong aria-current="page">Sampling</strong>',
         "MODEL": css(data, classic),
-        "READER": "\n".join(reader.rules(context, 32 if classic else 1)),
+        "READER": "\n".join(reader.rules(slots, 32 if classic else 1, recent=context)),
         "LABELS": " ".join(f'"{w}"' for w in labels),
         "NEXT": " ".join(f'" {w}"' for w in labels[2:]),
         "CAPS": " ".join(f'" {w.title()}"' for w in labels[2:]),
@@ -236,7 +250,7 @@ def build(dest, *, classic=False, extended=False, deep=False):
         "CHOICES": choices,
         "COUNT": f"{count:,}",
         "LIMIT": limit,
-        "FONT": b64encode(wordfont.build_font(words, context=context)).decode("ascii"),
+        "FONT": b64encode(wordfont.build_font(words, context=slots)).decode("ascii"),
         "PATTERN": PROMPT,
         "MAX_CHARS": MAX_CHARS,
         "WORDS": " · ".join(sorted(labels[3:], key=str.lower)),
@@ -246,6 +260,12 @@ def build(dest, *, classic=False, extended=False, deep=False):
         if deep:
             depth_ui.customize(fields)
             fields["PROJECTIONS"], fields["END_PROJECTIONS"] = depth_css.layers()
+            if not history:
+                fields["STORIES_LINK"] = (
+                    '<a href="index.html">Stories</a><strong aria-current="page">Two blocks</strong>'
+                )
+    if history:
+        memory_ui.customize(fields)
     page = Path("story/page.html.in").read_text()
     for key, value in fields.items():
         page = page.replace("{{" + key + "}}", str(value))
@@ -259,19 +279,27 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, help="Write the selected page here")
     version = parser.add_mutually_exclusive_group()
-    version.add_argument("--deep", action="store_true", help="Only build the two-block homepage")
+    version.add_argument(
+        "--memory", action="store_true", help="Only build the story memory experiment"
+    )
+    version.add_argument(
+        "--deep", action="store_true", help="Only build the earlier two-block model"
+    )
     version.add_argument(
         "--long", action="store_true", help="Only build the earlier 32-token model"
     )
     version.add_argument("--sample", action="store_true", help="Only build the eight-token sampler")
     args = parser.parse_args()
-    if args.long:
+    if args.deep:
+        build(args.out or Path("deep.html"), deep=True)
+    elif args.long:
         build(args.out or Path("long.html"), extended=True)
     elif args.sample:
         build(args.out or Path("sampling.html"))
     else:
-        build(args.out or Path("index.html"), deep=True)
-        if not (args.deep or args.out):
+        build(args.out or Path("index.html"), history=True)
+        if not (args.memory or args.out):
+            build(Path("deep.html"), deep=True)
             build(Path("sampling.html"))
             build(Path("stories.html"), classic=True)
             build(Path("long.html"), extended=True)
