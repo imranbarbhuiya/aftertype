@@ -107,19 +107,24 @@ class Decoder(Graph):
         )
 
 
-def batch(sheet):
+def batch(sheet, *, line_size=N, skip_first=False):
     g = Decoder(sheet)
     # Project each character once. The target never reaches its own query,
     # and adjacent queries reuse seven keys and values.
-    window = [g.project_token(g.e[0])] * C
     losses, hits = [], []
     for i in range(N):
+        # A replayed line starts with its own empty context.
+        if i % line_size == 0:
+            window = [g.project_token(g.e[0])] * C
+            if skip_first:
+                window = window[1:] + [g.project_token(g.lookup(f"c{i}"))]
+                continue
         z, _ = g.predict(window)
         losses.append(g.target(z, f"c{i}"))
         guess = g.winner(z, f"guess{i}")
         hit = f"calc(1 - sign(abs({prop(guess)} + 1 - var(--c{i}))))"
         hits.append(sheet.put(g.forward, hit, f"hit{i}", kind="integer", shared=True))
-        if i + 1 < N:
+        if (i + 1) % line_size:
             window = window[1:] + [g.project_token(g.lookup(f"c{i}"))]
     sheet.put(g.forward, f"calc(({total(losses)}) / var(--count))", "loss", shared=True)
     sheet.put(g.forward, f"calc({total(hits)})", "correct", kind="integer", shared=True)

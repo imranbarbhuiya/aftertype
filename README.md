@@ -1,8 +1,45 @@
 # Aftertype
 
-**[Write a story](https://aftertype.parbez.me/) · [Teach one pair at a time](https://aftertype.parbez.me/online) · [Train a character GPT](https://aftertype.parbez.me/char) · [Train on names](https://aftertype.parbez.me/train) · [Lite](https://aftertype.parbez.me/lite) · [Earlier attempts](https://aftertype.parbez.me/attempts)**
+**[Stories](https://aftertype.parbez.me/) · [Train a GPT](https://aftertype.parbez.me/continual) · [Lite](https://aftertype.parbez.me/lite) · [Attempts](https://aftertype.parbez.me/attempts)**
 
 Aftertype runs trained language models in the browser’s CSS engine. In desktop Chrome, type an opening in the text field and press Tab. CSS computes attention, next-token probabilities and a new draw for each generated word or period. Each demo is a single HTML file you can open offline. There’s no JavaScript, WebAssembly, inference server or separate download for the weights.
+
+Explore [seven earlier experiments](#earlier-attempts) on the site or [download ten intermediate versions](#download-the-other-experiments) to compare them offline.
+
+## Can the same GPT keep learning?
+
+[Watch the 32-second demo](https://github.com/user-attachments/assets/bf5b9733-025b-4420-8848-9e4b215264fd). The first run forgets the kite. The second practices earlier sentences as it learns. Both runs were captured in offline Chrome, with training pauses shortened and captions and a pointer added in the edit.
+
+On the homepage, choose **Train** to open [Continual learning](https://aftertype.parbez.me/continual) in desktop Chrome, or download [continual.html](continual.html) for offline use. Each lesson trains the same **1,080-parameter character GPT**. It starts from random weights and carries all of them into the next lesson.
+
+1. Train on `The kite is red.` Leave **Practice the last two** checked.
+2. Replace the sentence with `My cat is gray.` and train again. Then do the same with `A star is gold.`
+3. Look at **Recall**. The model gets the first word of each line, up to eight characters. It generates the blue text one character at a time. Try your own prefix in the separate prompt field.
+4. Reset, turn practice off and repeat. On the second lesson in Chrome, “The” now produced “The cat is gray.” The model kept its weights but lost the kite.
+
+These are selected examples. Try other lines of 2–16 characters with different first words. Use a period or exclamation mark to end each sentence. Two lines with the same prompt always get the same greedy completion. The display stops at the first generated period or exclamation mark, or after 16 generated characters. The model has no learned stop token. Safari uses preset menus.
+
+In [offline Chrome 159](verify_continual.cjs) with scripts disabled, all 1,080 weights at the start of each later lesson matched the preceding saved values. Across ten lessons the largest absolute difference from a NumPy run starting at the browser’s previous weights was under 0.0008. All 736 generated character IDs checked against the browser’s saved weights agreed with NumPy, including characters past the first punctuation mark.
+
+### What carries over?
+
+The [CSS trainer](learn/continual_css.py) reuses the character GPT’s attention, feed-forward layer, backpropagation and Adam updates. Each line has an independent eight-character context. Its first character supplies context and every later character is a target. Each lesson runs 24 steps in desktop Chrome or 16 in preset mode. Adam’s moments restart. The learning rate is 0.05 for the first lesson and 0.055 thereafter, with β₁ = 0.6 and β₂ = 0.999.
+
+A bank of [CSS view timelines](learn/registers.py) passes the last step’s weights back to the start of the next run. The final step moves invisible markers and acknowledges the selected Train button in the same layout. That acknowledgment stops the updates. Delayed transitions hold the positions between lessons. The colored strip shows the current weights. Reset or reload clears the state.
+
+The page also keeps the three most recent lines for the recall display. With practice enabled, the new lesson includes up to two previous sentences in the batch. With practice off, only the new sentence contributes gradients. This is a test of memorization on a tiny rolling window. Earlier lessons can still be forgotten.
+
+### How much does practice help?
+
+The [NumPy comparison](compare_continual.py) uses 64 sets of three short, synthetic sentences. Each set starts at seed 11. After the third lesson the model gets only the first word of each line. A match requires the full sentence including punctuation.
+
+| Training condition | Earlier lines | Newest line | All three in a set |
+| --- | ---: | ---: | ---: |
+| Carry weights, train on the new line alone | 0/128 | 51/64 | 0/64 |
+| Restart weights each lesson, practice earlier lines | 100/128 | 48/64 | 35/64 |
+| Carry weights and practice earlier lines | **115/128** | **54/64** | **47/64** |
+
+These are reference results for the 24-step configuration. The middle row is a numerical control that holds the practice data, learning rates and step counts fixed. Practice accounts for most of the gain on these examples. Carrying weights also helped. The test measures recall of training sentences and says nothing about performance on unseen stories.
 
 ## Can CSS remember a lesson after you replace the text?
 
@@ -52,7 +89,7 @@ See [Build and verify](#character-gpt) for the commands.
 
 ## Can a stylesheet train a model?
 
-Open [Train](https://aftertype.parbez.me/train) in Chrome, or save [train.html](train.html) and disconnect. This page trains a **376-parameter, single-head attention model from scratch**. CSS computes the loss, backpropagates gradients and runs Adam. The file contains random starting weights and the training examples. It contains no trained checkpoint.
+Open [Train on names](https://aftertype.parbez.me/train) in Chrome, or save [train.html](train.html) and disconnect. This page trains a **376-parameter, single-head attention model from scratch**. CSS computes the loss, backpropagates gradients and runs Adam. The file contains random starting weights and the training examples. It contains no trained checkpoint.
 
 1. Look at `Mia Lily dax`. With the default seed, the untrained model guesses **Zoe**.
 2. Choose **Train 32 steps**. The top prediction changes to **Mia**. The green bars show how much attention goes to each input. The loss chart and weight colors come from the same computation.
@@ -143,7 +180,7 @@ On a shared Apple M3 Mac, I alternated offline pages and entered the Jerry promp
 
 ## Who got the ball back?
 
-Open [Story events](https://aftertype.parbez.me/events) in Chrome or save [events.html](events.html) for offline use. The opening ends just before a name.
+Download [events.html](events.html) and open it in Chrome to try Story events. The opening ends just before a name.
 
 > Jerry kicked the ball. Timmy caught it. He gave it to Lily. Lily gave it back. The ball was now with **Timmy**.
 
@@ -191,7 +228,7 @@ For a speed comparison on a shared Apple M3 Mac, I alternated offline pages and 
 
 ## Who painted the star?
 
-Open [Story roles](https://aftertype.parbez.me/roles) in Chrome or download [roles.html](roles.html). The first prediction comes from a **1,322,001-parameter model** that can link a word in the current phrase to a person or place mentioned up to 128 tokens ago.
+Download [roles.html](roles.html) and open it in Chrome to try Story roles. The first prediction comes from a **1,322,001-parameter model** that can link a word in the current phrase to a person or place mentioned up to 128 tokens ago.
 
 > Mia painted a star. Lily painted a fish. The girl who painted the star was **Mia**.
 
@@ -234,17 +271,17 @@ With JavaScript and networking disabled, Chrome passed all 56 [compiled checks](
 
 ### Can I try it on an iPhone?
 
-On a compatible iPhone, open [Stories](https://aftertype.parbez.me/) and tap **Mia** or **Ben**. On [Story events](https://aftertype.parbez.me/events), use **Timmy** or **Ben**. On [Story roles](https://aftertype.parbez.me/roles), use **Star** or **Fish**. On [Mixture of experts](https://aftertype.parbez.me/experts), the buttons are **Gave** and **Showed**. These buttons supply the opening tokens. The same full model calculates the next word on the phone. It starts with one prediction so you can check the answer quickly. Choose a sentence length to continue.
+On a compatible iPhone, open [Stories](https://aftertype.parbez.me/) and tap **Mia** or **Ben**. The downloadable versions have different pairs of buttons. [Story events](events.html) uses **Timmy** and **Ben**, [Story roles](roles.html) uses **Star** and **Fish**, and [Mixture of experts](experts.html) uses **Gave** and **Showed**. These buttons supply the opening tokens. The same full model calculates the next word on the phone. It starts with one prediction so you can check the answer quickly. Choose a sentence length to continue.
 
 Choose **Custom** to enter up to six words, one per box, then tap **Generate**. Empty boxes are skipped. A period takes one box and words outside the vocabulary appear as `?`. Longer prompts work in desktop Chrome.
 
-Why separate boxes? In iOS 27.3 Simulator Safari, the blank font measured `now with` as the sum of two individual widths. The desktop reader expects the pair to encode a single number. The simulator also dropped earlier measurements as it stepped through the prompt. The [alternate reader](story/alternate.py) gives each word its own CSS size container so it needs neither cross-space shaping nor timed captures. This reader is available on Stories, [Story roles](https://aftertype.parbez.me/roles), [Mixture of experts](https://aftertype.parbez.me/experts) and [Object memory](https://aftertype.parbez.me/objects). Older experiments can still stall on the same input.
+Why separate boxes? In iOS 27.3 Simulator Safari, the blank font measured `now with` as the sum of two individual widths. The desktop reader expects the pair to encode a single number. The simulator also dropped earlier measurements as it stepped through the prompt. The [alternate reader](story/alternate.py) gives each word its own CSS size container so it needs neither cross-space shaping nor timed captures. Stories and the downloadable [Story events](events.html), [Story roles](roles.html), [Mixture of experts](experts.html) and [Object memory](objects.html) use this reader. Older experiments can still stall on the same input.
 
 If the full page is too heavy or the browser lacks required CSS features, open [Lite](https://aftertype.parbez.me/lite) directly. Its [compiler](build_lite.py) caches the final 64-number representation and memory adjustments for each of six prompts. The stylesheet runs the trained output layer, computes scores for all 1,023 words and the period, and uses grid order to show the top three. Lite only predicts one token and has no free typing.
 
 ## How does a million-weight model fit in CSS?
 
-Open [Mixture of experts](https://aftertype.parbez.me/experts) in desktop Chrome or download [experts.html](experts.html). This version has **1,315,643 parameters**. Exactly 1,048,576 of them live in 32 feed-forward networks. One network runs per prediction.
+Download [experts.html](experts.html) and open it in desktop Chrome to try Mixture of experts. This version has **1,315,643 parameters**. Exactly 1,048,576 of them live in 32 feed-forward networks. One network runs per prediction.
 
 Try hovering over different blue words. The number underneath tells you which expert contributed to each prediction. The strip always marks the first one. In the default story, Expert 7 contributes to the prediction of `Ben` (96.6%). Change the second `gave` to `showed` and press Tab to make `Mia` the top prediction (99.3%). Choose **Block 3** to inspect the new attention weights, or turn **Experts** off to run [Object memory](#who-has-the-kite-now) on the same prompt.
 
@@ -317,7 +354,7 @@ With the iPhone controls included, the files are 12.25 MB and 16.82 MB respectiv
 
 ## Who has the kite now?
 
-Open [Object memory](https://aftertype.parbez.me/objects) in desktop Chrome or download [objects.html](objects.html). The model runs locally with **258,812 parameters**.
+Download [objects.html](objects.html) and open it in desktop Chrome to try Object memory. The model runs locally with **258,812 parameters**.
 
 > Lily had a kite. Lily gave the kite to Mia. Mia gave the kite to Ben.
 
@@ -385,7 +422,7 @@ The new layer added 0.46 MB and about half a second to this continuation. The de
 
 ## Who had the kite?
 
-Open [Associative memory](https://aftertype.parbez.me/associations) in desktop Chrome or download [associations.html](associations.html). Lily has a blue kite and Mia has a blue ball. Both facts are outside the model’s 32-token attention span when it reaches *Lily went to get her blue …*
+Download [associations.html](associations.html) and open it in desktop Chrome to try Associative memory. Lily has a blue kite and Mia has a blue ball. Both facts are outside the model’s 32-token attention span when it reaches *Lily went to get her blue …*
 
 1. Choose **1 token** and set **Temperature** to **Off**. With **Associations** on, `kite` leads at **97.2%**. The underline points to the mention 48 tokens back that raised its score.
 2. Turn **Associations** off. With the same prompt and attention weights, `ball` leads at **82.1%**. The model remembers both objects but has lost the order of the opening sentences.
@@ -426,7 +463,7 @@ The uncompressed file grew from 10.93 MB to 11.78 MB. These are medians of three
 
 ## Can CSS remember a story?
 
-Open [Story memory](https://aftertype.parbez.me/memory) in desktop Chrome or download [memory.html](memory.html). This model has **219,123 parameters**. Its two attention blocks still use 32 tokens. A separate learned memory can use the most recent **128 tokens**, including the generated continuation.
+Download [memory.html](memory.html) and open it in desktop Chrome to try Story memory. This model has **219,123 parameters**. Its two attention blocks still use 32 tokens. A separate learned memory can use the most recent **128 tokens**, including the generated continuation.
 
 [Watch the 27-second Story memory demo](https://github.com/user-attachments/assets/6a804331-0834-4167-b9aa-629fdb958001). The recording uses real Chrome output with a pointer overlay and shortened pauses between edits.
 
@@ -484,7 +521,7 @@ The [CSS memory code](story/memory_css.py) copies a measured integer directly in
 
 ## Two blocks in a stylesheet
 
-Open [Two blocks](https://aftertype.parbez.me/deep) in desktop Chrome or download [deep.html](deep.html). Edit the opening and press Tab. Try **1 token** to examine a prediction, then **8 sentences** to let it continue. Generation stops at the selected length or 128 new tokens, whichever comes first. An ellipsis marks the token limit. The text field accepts up to 480 characters, including letters, spaces, commas and periods. The last 32 words and periods reach the model. A question mark stands for an unknown word.
+Download [deep.html](deep.html) and open it in desktop Chrome to try Two blocks. Edit the opening and press Tab. Try **1 token** to examine a prediction, then **8 sentences** to let it continue. Generation stops at the selected length or 128 new tokens, whichever comes first. An ellipsis marks the token limit. The text field accepts up to 480 characters, including letters, spaces, commas and periods. The last 32 words and periods reach the model. A question mark stands for an unknown word.
 
 The [two-block transformer](story/depth.py) learns from scratch using the same vocabulary as the earlier story models. It replaces the large suffix tables with two rounds of causal attention and feed-forward computation. Each block uses four attention heads, a 64-channel residual stream, RMS normalization and a 128-unit ReLU layer.
 
@@ -558,7 +595,7 @@ In an offline Chrome 159 run with page JavaScript disabled, all **441 generated 
 
 ## Eight-token sampling
 
-Open the 2,120,090-parameter [Sampling](https://aftertype.parbez.me/sampling) model in desktop Chrome or download [sampling.html](sampling.html). With the opening `Once upon a time there was a little`, select **Four sentences**. The default seed of 12 gives this continuation.
+Download [sampling.html](sampling.html) and open it in desktop Chrome to try the 2,120,090-parameter sampling model. With the opening `Once upon a time there was a little`, select **Four sentences**. The default seed of 12 gives this continuation.
 
 > Once upon a time there was a little dog named Max. Max liked to play with the toys all day long. One day Max found a big box. He was very excited and wanted to play too.
 
@@ -624,11 +661,11 @@ In a separate local Chrome 159 run with page scripts and networking disabled, al
 
 The demo can still use substantial browser memory. Try **Next token** for a cheaper preview.
 
-**Hosting note.** The homepage, [Train](https://aftertype.parbez.me/train), [Story events](https://aftertype.parbez.me/events), [Story roles](https://aftertype.parbez.me/roles), [Mixture of experts](https://aftertype.parbez.me/experts), [Object memory](https://aftertype.parbez.me/objects), [Associative memory](https://aftertype.parbez.me/associations), [Story memory](https://aftertype.parbez.me/memory), [Two blocks](https://aftertype.parbez.me/deep), [Sampling](https://aftertype.parbez.me/sampling) and [Long stories](https://aftertype.parbez.me/long) allow HTTP compression. On Cloudflare, a configuration rule disables Real User Monitoring for the exact hostname `aftertype.parbez.me` so the edge does not inject an analytics script. If you host a copy with automatic analytics, disable injection for your hostname or keep `no-transform` on these pages too. The [earlier demos](_headers) still use `no-transform`.
+**Hosting note.** The homepage, training demos, [Lite](https://aftertype.parbez.me/lite) and [Long stories](https://aftertype.parbez.me/long) allow HTTP compression. On Cloudflare, a configuration rule disables Real User Monitoring for the exact hostname `aftertype.parbez.me` so the edge does not inject an analytics script. If you host a copy with automatic analytics, disable injection for your hostname or keep `no-transform` on these pages too. See [the response headers](_headers) for the pages that still use `no-transform`.
 
 ### Two-sentence version
 
-The [previous version](https://aftertype.parbez.me/stories) uses the same checkpoint and chooses the highest score after the first prediction. It stops after two new periods or 26 tokens. Try `Lily found a` to get “Lily found a big box. She wanted to see what was inside.” This complete pair is absent from the training and evaluation sets.
+The downloadable [two-sentence version](stories.html) uses the same checkpoint and chooses the highest score after the first prediction. It stops after two new periods or 26 tokens. Try `Lily found a` to get “Lily found a big box. She wanted to see what was inside.” This complete pair is absent from the training and evaluation sets.
 
 In the original Chrome 159 offline run with page scripts disabled, all 235 decisions across 51 states matched the Python reference. Maximum absolute error was below 0.000006 across 52,326 first-step probabilities and 7,520 attention weights. The checks included 10 CSS zoom settings from 50% to 500%, a 390px viewport, unfamiliar words and a mid-read edit. A separate stress test passed 35 interrupted reads. Other engines and zoom settings may behave differently.
 
@@ -636,7 +673,20 @@ The two-sentence file is 18.05 MB uncompressed. On a shared Apple M3 Mac, the me
 
 ## Earlier attempts
 
-[Browse all attempts](https://aftertype.parbez.me/attempts) or open the [first 12,043-parameter prototype](https://aftertype.parbez.me/first), [word completion](https://aftertype.parbez.me/words), [tap-only keyboard](https://aftertype.parbez.me/tap), [sentence model](https://aftertype.parbez.me/sentences), [two-sentence demo](https://aftertype.parbez.me/stories), [sampling](https://aftertype.parbez.me/sampling), [long stories](https://aftertype.parbez.me/long) or [two blocks](https://aftertype.parbez.me/deep) directly. The first prototype retains the original font metrics. Try 100% zoom or use the on-screen keys if it misreads your input.
+Visit [Attempts](https://aftertype.parbez.me/attempts) to trace how Aftertype went from completing one word to training a model in the browser.
+
+- **Writing** · Start with the [first prototype](https://aftertype.parbez.me/first), then try [word completion](https://aftertype.parbez.me/words), [one sentence](https://aftertype.parbez.me/sentences) and [long stories](https://aftertype.parbez.me/long).
+- **Training** · [Learn a rule from names](https://aftertype.parbez.me/train), [train a character GPT on one line](https://aftertype.parbez.me/char) or [teach one pair at a time](https://aftertype.parbez.me/online).
+
+The first prototype has 12,043 parameters and retains the original font metrics. Try 100% zoom or use the on-screen keys if it misreads your input.
+
+### Download the other experiments
+
+Each link opens a standalone HTML file in this repository. Download the raw file and open it in desktop Chrome. The [build instructions](#build-and-verify) cover these versions too.
+
+- **Input and generation** · [Tap-only keyboard](tap.html), [two sentences](stories.html), [sampling](sampling.html) and [two blocks](deep.html)
+- **Story memory** · [128-token context](memory.html), [associations](associations.html), [object ownership](objects.html) and [mixture of experts](experts.html)
+- **Story reasoning** · [Roles](roles.html) and [events](events.html)
 
 ## Generate a sentence
 
@@ -679,10 +729,8 @@ In this [23-second demo](https://github.com/user-attachments/assets/4ffdcacc-07e
 
 https://github.com/user-attachments/assets/4ffdcacc-07e6-483e-9560-e767b6e0fb34
 
-Open either demo in desktop Chrome or download the corresponding HTML file for offline use.
-
 - [Type or tap](https://aftertype.parbez.me/words) · [words.html](words.html) accepts two groups of four typed letters. Type `comp`, press Tab, and type `ut`. The blue suggestion changes from `lete` to `er`. Click either field to edit it.
-- [Tap only](https://aftertype.parbez.me/tap) · [tap.html](tap.html) accepts up to eight on-screen keystrokes and has no embedded font. Tap `tran` to get `transformation`.
+- The downloadable [tap-only version](tap.html) accepts up to eight on-screen keystrokes and has no embedded font. Tap `tran` to get `transformation`.
 
 The on-screen keys also work after typing. Use ⌫ to undo taps or Reset to clear everything. **Finish word** generates up to 12 tokens, including a possible stop. Uncheck it for a single prediction. The five bars show the most likely choices for the immediate next token.
 
@@ -759,11 +807,22 @@ for g go h he i in l la lang p pr pre s sty tran
 
 All 1,131 decisions, including end tokens, matched an independent NumPy implementation. Across the two current modes, maximum absolute error was below 0.000005 for 5,184 next-token probabilities and below 0.000002 for 6,144 attention values.
 
-This is a word completer. It can invent spellings and has no sentence context. The typing path depends on Chromium’s font metrics and CSS support. We tested 17 prefixes at 14 CSS zoom levels from 50% to 500% in Chromium 152. If a browser changes the typed prefix, try the [font-free edition](https://aftertype.parbez.me/tap).
+This is a word completer. It can invent spellings and has no sentence context. The typing path depends on Chromium’s font metrics and CSS support. We tested 17 prefixes at 14 CSS zoom levels from 50% to 500% in Chromium 152. If a browser changes the typed prefix, try the on-screen keyboard or download the [font-free edition](tap.html).
 
 ## Build and verify
 
 Python is only used for training, compilation and reference checks. Run these commands from the repository root with uv installed. The supplied checkpoints are sufficient to build the model demos. The [archive](attempts.html) and [original prototype](first.html) are static files.
+
+### Continual learning
+
+```sh
+uv run --python 3.13 build_continual.py
+uv run --python 3.13 test_continual.py
+uv run --python 3.13 compare_continual.py
+node verify_continual.cjs
+```
+
+The [browser test](verify_continual.cjs) needs Chrome and Playwright. It checks the weights handed from one lesson to the next, automatic and custom prompts, practice on and off, rollover after a fourth line, resize and reset. It also forces preset mode in Chrome. The test driver reads computed styles from outside the page with page scripts and networking disabled.
 
 ### Online learning
 

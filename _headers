@@ -4,16 +4,10 @@
 /attempts
   Cache-Control: public, max-age=0, must-revalidate, no-transform
 
-/stories
-  Cache-Control: public, max-age=0, must-revalidate, no-transform
-
 /sentences
   Cache-Control: public, max-age=0, must-revalidate, no-transform
 
 /words
-  Cache-Control: public, max-age=0, must-revalidate, no-transform
-
-/tap
   Cache-Control: public, max-age=0, must-revalidate, no-transform
 
 /first

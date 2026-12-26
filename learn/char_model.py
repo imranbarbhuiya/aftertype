@@ -108,9 +108,13 @@ def forward(weights, rows):
     return p, attention
 
 
-def gradients(weights, text):
+def gradients(weights, text, *, skip_first=False):
     """Return mean cross-entropy and gradients of the entire causal batch."""
     rows, targets = examples(text)
+    if skip_first:
+        if len(text) < 2:
+            raise ValueError("Need a context character and at least one target")
+        rows, targets = rows[1:], targets[1:]
     matrices = _matrices(weights)
     embed, query, key, value, out, _, up, down, lm = matrices
     p, attention, cache = _predict(matrices, rows)

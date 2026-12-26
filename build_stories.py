@@ -316,7 +316,7 @@ def build(
                     event_ui.customize(fields)
                     if locations:
                         spatial_ui.customize(fields)
-                        fields["STORIES_LINK"] += '<a href="train.html">Train</a>'
+                        fields["STORIES_LINK"] += '<a href="continual.html">Train</a>'
                         fields["SAMPLING_CSS"] += (
                             "@media(max-width:430px){nav>*{padding-inline:6px}}"
                             "@media(max-width:390px){nav>*{padding-inline:5px}nav{font-size:12px}}"

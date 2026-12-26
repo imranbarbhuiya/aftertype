@@ -6,126 +6,84 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'none'; form-action 'none'; base-uri 'none'">
 <title>Aftertype · Earlier attempts</title>
 <style>
-:root{--ink:#162745;--blue:#244bea;--muted:#4c6386;--line:#bfcfea;color-scheme:light}
+:root{--ink:#152749;--blue:#244bea;--muted:#50698c;--line:#cddcf2;color-scheme:light}
 *{box-sizing:border-box}
-body{margin:0;background:#edf2f9;color:var(--ink);font:16px/1.4 "Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
-main{width:min(1016px,100vw - 64px);margin:auto;padding:clamp(23px,4vh,46px) 0}
+body{margin:0;background:#edf2f9;color:var(--ink);font:16px/1.42 "Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:978px;margin:auto;padding:30px 24px 44px}
 a{color:inherit;text-decoration:none}
-a:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
-header,.brand,nav,.mark,.heading,.legend{display:flex;align-items:center}
-header,.heading{justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 3px}
+a:focus-visible{outline:3px solid var(--blue);outline-offset:2px;border-radius:6px}
+header,.brand,nav,.mark,.heading,.legend,footer{display:flex;align-items:center}
+header,.heading,footer{justify-content:space-between;flex-wrap:wrap;gap:12px;margin:0 3px}
 .brand{gap:12px;font-weight:700;font-size:31px;letter-spacing:-1.4px}
-.mark{gap:3px;transform:skew(-12deg);margin-left:3px}
+.mark{gap:3px;transform:skew(-12deg)}
 .mark i{width:9px;height:16px;background:var(--blue);border-radius:2px}
 .mark i:nth-child(2){height:26px}.mark i:nth-child(3){height:34px}
-nav{background:#dce6f7;border-radius:10px;padding:4px;font-size:14px;font-weight:500}
-nav>*{padding:7px 18px;border-radius:7px;color:var(--muted)}
-nav a:hover,.tap:hover{text-decoration:underline}
+nav{background:#dce6f7;border-radius:11px;padding:4px;font-size:14px;font-weight:500}
+nav>*{padding:7px 13px;border-radius:8px;color:var(--muted)}
+nav a:hover,footer a:hover{text-decoration:underline}
 nav strong{color:var(--blue);background:#fff;box-shadow:0 1px 4px #25365c24;font-weight:600}
-.heading{margin-top:clamp(34px,7vh,74px);margin-bottom:20px}
-h1,h2,p,ol{margin:0}
-h1{font-size:clamp(32px,4vw,44px);line-height:1.15;letter-spacing:-.04em}
-.legend{gap:18px;font-size:14px;color:var(--muted)}
+.heading{margin:34px 3px 22px}
+h1,h2,p,ul{margin:0}
+h1{font-size:clamp(29px,4vw,36px);line-height:1.14;letter-spacing:-1.35px}
+h2{font-size:18px;letter-spacing:-.45px;margin:24px 3px 9px}
+.legend{gap:17px;font-size:14px;color:var(--muted)}
 .legend span::before{content:"";display:inline-block;margin-right:7px;border-radius:50%;background:var(--ink);width:9px;height:9px}
 .legend span+span::before{background:var(--blue)}
-ol{padding:0;list-style:none;overflow:hidden;background:white;border:1px solid #bccdec;border-radius:22px;box-shadow:0 5px 0 #cfddf3}
-li{position:relative;display:grid;grid-template-columns:26% 1fr 16px;gap:24px;align-items:center;padding:26px 32px;min-height:126px}
-li+li{border-top:1px solid #d3dff2}
-li:has(h2 a:hover),li:focus-within{background:#f7faff}
-li::after{content:"";width:10px;height:10px;border:solid var(--blue);border-width:2px 2px 0 0;transform:rotate(45deg)}
-h2{font-size:22px;letter-spacing:-.7px;line-height:1.2}
-h2 a::after{content:"";position:absolute;inset:0}
-h2 a:hover,h2 a:focus-visible,.tap,b{color:var(--blue)}
-h2 a:focus-visible{outline:none}
-h2 a:focus-visible::after{outline:3px solid var(--blue);outline-offset:-5px;border-radius:16px}
-small,.tap{display:block;font-size:14px;margin-top:5px}
-small{color:var(--muted);font-variant-numeric:tabular-nums}
-.tap{position:relative;width:fit-content;font-weight:500}
-p{font:clamp(26px,2.9vw,36px)/1.14 Georgia,"Times New Roman",serif;letter-spacing:-.03em;text-wrap:balance}
+ul{padding:0;list-style:none;overflow:hidden;background:white;border:1px solid #b6caec;border-radius:20px;box-shadow:0 4px 0 #ccdafa}
+li+li{border-top:1px solid var(--line)}
+li a{display:grid;grid-template-columns:45% 1fr 14px;gap:20px;align-items:center;min-height:85px;padding:16px 26px}
+li a:hover,li a:focus-visible{background:#f7faff}
+li a:focus-visible{outline-offset:-4px}
+li a::after{content:"";width:9px;height:9px;border:solid var(--blue);border-width:2px 2px 0 0;transform:rotate(45deg)}
+strong{font-weight:600}
+li strong{font-size:18px;letter-spacing:-.35px}
+a:hover strong,footer a,b{color:var(--blue)}
+small{display:block;font-size:14px;line-height:1.35;color:var(--muted);margin-top:3px}
+p{font:clamp(22px,2.8vw,28px)/1.2 Georgia,"Times New Roman",serif;letter-spacing:-.6px;text-wrap:balance}
 b{font-weight:inherit}
-@media(max-width:900px){
-  main{width:calc(100vw - 32px)}li{gap:20px;grid-template-columns:187px 1fr 14px;padding:24px}
+footer{margin-top:24px;color:var(--muted);font-size:14px}
+@media(max-width:740px){
+ main{padding:18px 13px 32px}.brand{font-size:25px}.mark{display:none}
+ header{gap:9px}nav>*{padding:6px 8px;font-size:13px}
+ .heading{margin:24px 3px 18px;gap:10px}.legend{font-size:13px}
+ h2{font-size:16px;margin-top:20px}ul{border-radius:16px}
+ li a{padding:15px 17px;grid-template-columns:1fr 12px;gap:9px}
+ li a::after{grid-area:1/2;width:8px;height:8px}
+ li strong{font-size:17px}small{font-size:13px}p{grid-column:1/-1;font-size:24px}
+ footer{gap:6px}
 }
-@media(max-width:660px){
-  .brand{font-size:23px;gap:8px}
-  .mark{gap:2px}.mark i{width:7px;height:13px}.mark i:nth-child(2){height:20px}.mark i:nth-child(3){height:26px}
-  nav{font-size:13px;padding:3px}nav>*{padding:6px 8px}
-  .heading{margin:28px 3px 16px;gap:9px}
-  .legend{font-size:13px}
-  ol{border-radius:16px}
-  li{padding:20px;grid-template-columns:1fr 12px;gap:12px 10px}
-  li::after{grid-area:1/2;width:8px;height:8px}
-  h2{font-size:18px;letter-spacing:-.45px}
-  small,.tap{font-size:13px;margin-top:3px}
-  p{grid-column:1/-1;font-size:clamp(24px,6.3vw,30px)}
-}
-@media(max-width:400px){header{justify-content:center}.mark{display:none}.brand{font-size:22px}}
+@media(max-width:460px){nav>*{padding:6px;font-size:12px}}
+@media(max-width:370px){header{justify-content:center}}
 </style>
 </head>
 <body>
 <main>
 <header>
-  <a class="brand" href="index.html"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Aftertype</a>
-  <nav aria-label="Aftertype"><a href="index.html">Stories</a><a href="train.html">Train</a><strong aria-current="page">Attempts</strong></nav>
+<a class="brand" href="index.html"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Aftertype</a>
+<nav aria-label="Aftertype"><a href="index.html">Stories</a><a href="continual.html">Train</a><strong aria-current="page">Attempts</strong><a href="https://github.com/imranbarbhuiya/aftertype" aria-label="Source code on GitHub">Source ↗︎</a></nav>
 </header>
 <div class="heading">
-  <h1>Earlier attempts</h1>
-  <div class="legend"><span>Model input</span><span>Prediction</span></div>
+<h1>Earlier attempts</h1>
+<div class="legend"><span>Prompt</span><span>Model output</span></div>
 </div>
-<ol reversed>
-  <li>
-    <div><h2><a href="events.html">Story events</a></h2><small>1,326,972 parameters · 128 tokens</small></div>
-    <p>Jerry kicked the ball. Timmy caught it. He gave it to Lily. Lily gave it back. The ball was now with<b> Timmy. Lily was so happy.</b></p>
-  </li>
-  <li>
-    <div><h2><a href="roles.html">Story roles</a></h2><small>1,322,001 parameters · 128 tokens</small></div>
-    <p>Mia painted a star. Lily painted a fish. The girl who painted the star was<b> Mia. Mia was so happy.</b></p>
-  </li>
-  <li>
-    <div><h2><a href="experts.html">Mixture of experts</a></h2><small>1,315,643 parameters · 128 tokens</small></div>
-    <p>The kite was now with<b> Ben. Mia and Ben were very happy.</b></p>
-  </li>
-  <li>
-    <div><h2><a href="objects.html">Object memory</a></h2><small>258,812 parameters · 128 tokens</small></div>
-    <p>The kite was now with<b> Ben. Mia and Ben were very happy.</b></p>
-  </li>
-  <li>
-    <div><h2><a href="associations.html">Associative memory</a></h2><small>246,505 parameters · 128 tokens</small></div>
-    <p>When it was time to go home, Lily went to get her blue<b> kite. Lily was sad but she wanted to play too.</b></p>
-  </li>
-  <li>
-    <div><h2><a href="memory.html">Story memory</a></h2><small>219,123 parameters · 128 tokens</small></div>
-    <p>When it was time to go home, Lily could not find her blue<b> ball. Lily was scared but she wanted to be brave.</b></p>
-  </li>
-  <li>
-    <div><h2><a href="deep.html">Two blocks</a></h2><small>191,940 parameters · 32 tokens</small></div>
-    <p>Lily had a blue ball. One day she went to the park and lost her<b> ball. Lily saw her friend Tim.</b></p>
-  </li>
-  <li>
-    <div><h2><a href="long.html">Long stories</a></h2><small>2,122,232 parameters · 32 tokens</small></div>
-    <p>Lily had a blue ball. One day she went to the park and lost her<b> ball. She was sad because she wanted to play too.</b></p>
-  </li>
-  <li>
-    <div><h2><a href="sampling.html">Sampling</a></h2><small>2,120,090 parameters · 8 tokens</small></div>
-    <p>Once upon a time there was a little<b> dog named Max. Max liked to play with the toys all day long.</b></p>
-  </li>
-  <li>
-    <div><h2><a href="stories.html">Two sentences</a></h2><small>2,120,090 parameters</small></div>
-    <p>Lily found a<b> big box. She wanted to see what was inside.</b></p>
-  </li>
-  <li>
-    <div><h2><a href="sentences.html">One sentence</a></h2><small>1,097,696 parameters</small></div>
-    <p>A big<b> cat named Tom lived in a small house.</b></p>
-  </li>
-  <li>
-    <div><h2><a href="words.html">Word completion</a></h2><small>291,995 parameters</small><a class="tap" href="tap.html">Tap-only version</a></div>
-    <p>comp<b>lete</b></p>
-  </li>
-  <li>
-    <div><h2><a href="first.html">First prototype</a></h2><small>12,043 parameters</small></div>
-    <p>sty<b>le</b></p>
-  </li>
-</ol>
+<section>
+<h2>Learning in the browser</h2>
+<ul>
+<li><a href="online.html"><div><strong>Learn a pair</strong><small>Teach a name and an object, then correct it.</small></div><p>Lily → <b>kite</b></p></a></li>
+<li><a href="char.html"><div><strong>Train on one line</strong><small>Watch a character GPT learn from scratch.</small></div><p>The kite<b> is red. A ball is blue.</b></p></a></li>
+<li><a href="train.html"><div><strong>Learn a rule</strong><small>Flip the answers and test unseen name pairs.</small></div><p>Mia Lily dax → <b>Mia</b></p></a></li>
+</ul>
+</section>
+<section>
+<h2>From letters to stories</h2>
+<ul>
+<li><a href="first.html"><div><strong>First prototype</strong><small>Switch off attention heads in the original model.</small></div><p>sty<b>le</b></p></a></li>
+<li><a href="words.html"><div><strong>Word completion</strong><small>Type or tap a prefix to finish a word.</small></div><p>comp<b>lete</b></p></a></li>
+<li><a href="sentences.html"><div><strong>One sentence</strong><small>Switch from letters to whole words.</small></div><p>A big<b> cat named Tom lived in a small house.</b></p></a></li>
+<li><a href="long.html"><div><strong>Long stories</strong><small>Compare 8 and 32 tokens of context.</small></div><p>Lily had a blue ball. One day she went to the park and lost her<b> ball.</b></p></a></li>
+</ul>
+</section>
+<footer><span>Looking for a version in between?</span><a href="https://github.com/imranbarbhuiya/aftertype#download-the-other-experiments">Download earlier versions on GitHub ↗︎</a></footer>
 </main>
 </body>
 </html>
