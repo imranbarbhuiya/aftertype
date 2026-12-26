@@ -20,6 +20,8 @@ from story import (
     PROMPT,
     UNKNOWN,
     VOCAB,
+    association,
+    association_ui,
     depth,
     depth_css,
     depth_ui,
@@ -114,7 +116,8 @@ def css(data, classic):
     return model.replace(" * ", "*").replace(" / ", "/").replace(", ", ",").replace(": ", ":")
 
 
-def build(dest, *, classic=False, extended=False, deep=False, history=False):
+def build(dest, *, classic=False, extended=False, deep=False, history=False, associations=False):
+    history = history or associations
     deep = deep or history
     extended = extended or deep
     context = long.CONTEXT if extended else CONTEXT
@@ -128,7 +131,7 @@ def build(dest, *, classic=False, extended=False, deep=False, history=False):
         else sampling.LONG_LIMIT
     )
     if history:
-        data = memory.load()
+        data = association.load() if associations else memory.load()
     elif deep:
         data = depth.load()
     else:
@@ -264,8 +267,14 @@ def build(dest, *, classic=False, extended=False, deep=False, history=False):
                 fields["STORIES_LINK"] = (
                     '<a href="index.html">Stories</a><strong aria-current="page">Two blocks</strong>'
                 )
-    if history:
+    if associations:
+        association_ui.customize(fields)
+    elif history:
         memory_ui.customize(fields)
+        fields["STORIES_LINK"] = (
+            '<a href="index.html">Stories</a><strong aria-current="page">Memory</strong>'
+        )
+        fields["SAMPLING_CSS"] += "@media(max-width:360px){nav>*{padding-inline:6px}}"
     page = Path("story/page.html.in").read_text()
     for key, value in fields.items():
         page = page.replace("{{" + key + "}}", str(value))
@@ -289,16 +298,22 @@ if __name__ == "__main__":
         "--long", action="store_true", help="Only build the earlier 32-token model"
     )
     version.add_argument("--sample", action="store_true", help="Only build the eight-token sampler")
+    version.add_argument(
+        "--associations", action="store_true", help="Build the association experiment"
+    )
     args = parser.parse_args()
-    if args.deep:
+    if args.memory:
+        build(args.out or Path("memory.html"), history=True)
+    elif args.deep:
         build(args.out or Path("deep.html"), deep=True)
     elif args.long:
         build(args.out or Path("long.html"), extended=True)
     elif args.sample:
         build(args.out or Path("sampling.html"))
     else:
-        build(args.out or Path("index.html"), history=True)
-        if not (args.memory or args.out):
+        build(args.out or Path("index.html"), associations=True)
+        if not (args.associations or args.out):
+            build(Path("memory.html"), history=True)
             build(Path("deep.html"), deep=True)
             build(Path("sampling.html"))
             build(Path("stories.html"), classic=True)

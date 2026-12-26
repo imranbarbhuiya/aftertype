@@ -10,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
+import association_stories
 import checkpoint
 import deep_stories
 import long_stories
@@ -19,6 +20,7 @@ from story import (
     CONTEXT,
     LIMIT,
     PAD,
+    association_ui,
     depth,
     depth_css,
     lookup,
@@ -87,18 +89,26 @@ def attention_fields(params, ids, trace):
     return fields
 
 
-def generate(path, sample=False, extended=False, deep=False, history=False):
+def generate(path, sample=False, extended=False, deep=False, history=False, associations=False):
+    history = history or associations
     # Reuse the page's font, selectors, native input and measurement wrappers.
     # Match several fields with the same specificity as the original ID.
     if history:
         deep = True
-        reference, filename = memory_stories, "index.html"
+        reference, filename = memory_stories, "memory.html"
         samples = (
             (memory_ui.OPENING, depth.DEFAULT_SEED, 0.9, True, 2),
             (memory_ui.OPENING.replace("ball", "kite"), 42, 0.6, True, 1),
             ("Lily " + "a " * 122 + "saw her friend the little", 12, 1.2, False, 2),
             ("The cat, Xyzzy. Tim saw", 42, 0.9, True, 1),
         )
+        if associations:
+            reference, filename = association_stories, "index.html"
+            samples = (
+                (association_ui.OPENING, depth.DEFAULT_SEED, 0.9, True, 2),
+                (association_ui.OPENING.replace("Lily went", "Mia went"), 42, 0.6, True, 1),
+                *samples[2:],
+            )
     elif deep:
         reference, filename, samples = deep_stories, "deep.html", DEEP_SAMPLES
     elif extended:
@@ -169,6 +179,8 @@ def generate(path, sample=False, extended=False, deep=False, history=False):
     enable = '<div hidden class="temps"><input type="radio" checked></div>' if sample else ""
     if deep:
         enable += '<input type="checkbox" id="names" hidden checked>'
+    if associations:
+        enable += '<input type="checkbox" id="associations" hidden checked>'
     html = f"""{head}
 <style>
 @property --ok {{syntax:"<integer>"; inherits:true; initial-value:0}}
@@ -195,10 +207,13 @@ if __name__ == "__main__":
         "--deep", action="store_true", help="Check both blocks of the deeper model"
     )
     version.add_argument("--memory", action="store_true", help="Check the 128-token memory model")
+    version.add_argument("--associations", action="store_true", help="Check associative memory")
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
     label = (
-        "memory"
+        "associations"
+        if args.associations
+        else "memory"
         if args.memory
         else "deep"
         if args.deep
@@ -209,5 +224,10 @@ if __name__ == "__main__":
         else "stories"
     )
     generate(
-        args.out or Path(f"check-{label}.html"), args.sample, args.long, args.deep, args.memory
+        args.out or Path(f"check-{label}.html"),
+        args.sample,
+        args.long,
+        args.deep,
+        args.memory,
+        args.associations,
     )

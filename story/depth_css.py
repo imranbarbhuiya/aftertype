@@ -3,7 +3,15 @@
 import math
 
 from network_css import maximum, readout, total, weighted
-from story import PAD, UNKNOWN, VOCAB, memory_css, sampling
+from story import (
+    PAD,
+    UNKNOWN,
+    VOCAB,
+    association,
+    association_css,
+    memory_css,
+    sampling,
+)
 from story.depth import (
     CONTEXT,
     DEPTH,
@@ -86,6 +94,11 @@ def network(weights, words, rules, declare, typed, local):
     cache(rules, typed)
     rules.extend(inputs(weights, words))
     memory = "topic" in weights
+    linked = "linkTap" in weights
+    if linked:
+        association_css.cache(weights, rules, typed)
+        kinds = association.types({"weights": weights, "words": words})
+        association_css.explain(kinds, rules, typed)
     if memory:
         memory_css.cache(weights, words, rules, typed, local)
     # Keep the opening probabilities unchanged. Later draws can discourage
@@ -177,6 +190,8 @@ def network(weights, words, rules, declare, typed, local):
         gate = weighted([f"final{j}" for j in range(WIDTH)], weights["gate"]["values"])
         # 1 + tanh(x) via the logistic function. Bound exp() away from overflow.
         var("boost", f"calc(2 / (1 + exp(clamp(-60,-2 * ({gate}),60))))")
+    if linked:
+        association_css.retrieve(weights, var, linear)
     for i, col in enumerate(zip(*weights["read"]["values"])):
         expr = weighted([f"final{j}" for j in range(WIDTH)], col)
         scale = weights["read"]["scale"][i]
@@ -199,6 +214,8 @@ def network(weights, words, rules, declare, typed, local):
             if memory:
                 age = f"var(--clock) - var(--seen{i},-128)"
                 change += memory_css.recall(weights, i, age)
+                if linked and kinds[i] >= 0:
+                    change += association_css.recall(i, kinds[i], age)
             else:
                 change += f" + var(--boost) * {recall} * clamp(0,{CONTEXT} - ({age}),1)"
             change += f" + {recent} * clamp(0,4 - ({age}),1)"
