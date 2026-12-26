@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; script-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Aftertype · Train an attention model in CSS</title>
+<style>
+{{MODEL}}
+</style>
+<style>
+:root{--ink:#162745;--muted:#50698c;--blue:#244bea;--line:#cedbf0;--soft:#edf3ff;--green:#007667;--orange:#be4e27;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:#edf2f9;font:16px/1.42 "Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+main{max-width:1064px;margin:auto;padding:32px 24px 50px}
+h1,h2,h3,p,ul{margin:0}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.13;letter-spacing:-1.4px}
+h2{font-size:18px;letter-spacing:-.5px}
+p{color:var(--muted)}
+a{color:var(--blue);text-decoration:none}
+a:hover{text-decoration:underline}
+button,select,input,summary,label{cursor:pointer;color:inherit;font:inherit}
+button,select{border:0;background:transparent;padding:0}
+input[type=radio],input[type=checkbox]{position:absolute;width:1px;height:1px;clip-path:inset(50%);white-space:nowrap}
+:focus-visible,input:focus-visible+label,.edit:focus-within{outline:3px solid #6383ff;outline-offset:3px;border-radius:6px}
+header,.brand,nav,.mark,.title,.toolbar,.buttons,.tools,.switch,.query,.prompt,.numbers,footer,.status,.map-key,.guides,.actions{display:flex;align-items:center}
+header,.title,.toolbar,.numbers,footer,.prompt,.status,.guides{justify-content:space-between}
+header{gap:14px;margin:0 3px 34px}
+.brand{color:inherit;font-size:31px;font-weight:700;letter-spacing:-1.4px;gap:12px}
+.brand:hover{text-decoration:none}
+.mark{gap:3px;transform:skew(-12deg)}
+.mark i{width:9px;border-radius:2px;background:var(--blue);height:16px}
+.mark i:nth-child(2){height:26px}
+.mark i:last-child{height:34px}
+nav,.buttons{background:#dce6f7;padding:4px;border-radius:11px;font-size:14px;font-weight:500}
+nav>*,.buttons label{padding:7px 16px;border-radius:8px;color:var(--muted)}
+nav strong,.buttons input:checked+label{background:white;color:var(--blue);font-weight:600;box-shadow:0 1px 4px #25365c24}
+.title{gap:12px;margin:0 4px 22px}
+.title p{margin-top:8px}
+.title .hint-after,.title .hint-middle,.title .hint-edited{display:none}
+form:has(#s32:checked) .hint-after,form:not(:has(#s0:checked,#s32:checked)) .hint-middle{display:block}
+form:not(:has(#s0:checked)) .hint-before{display:none}
+form:has(.edit option:not([value=auto]):checked) .title .hint-edited{display:block}
+form:has(.edit option:not([value=auto]):checked) .title p:not(.hint-edited){display:none}
+.tools,.actions{gap:14px;font-size:14px}
+.tools label,.tools button{font-weight:500;color:var(--muted);white-space:nowrap}
+#seed{font-weight:600;color:var(--ink);padding:4px 3px}
+.tools button{border-left:1px solid #bacce7;padding:2px 0 2px 14px}
+.tools button:hover,.switch:hover,summary:hover{color:#1633b8}
+.workshop{background:white;border:1px solid #b6caec;box-shadow:0 4px 0 #ccdafa;border-radius:21px;overflow:clip}
+.panes{display:grid;grid-template-columns:39% 61%}
+.lesson,.probe{padding:24px 26px}
+.lesson{background:#f8faff;border-right:1px solid var(--line)}
+.switch{gap:6px;font-size:14px;color:var(--blue);font-weight:600}
+.switch::before{content:"⇄";font-size:19px;line-height:1}
+#flip:checked+.switch{color:var(--green)}
+.prompt,.query{font:clamp(23px,2.6vw,28px)/1.3 Georgia,"Times New Roman",serif;letter-spacing:-.6px}
+.prompt{margin:14px 0 0}
+.prompt+.prompt{margin-top:7px}
+.prompt b{min-width:78px}
+.prompt b::before,.answer::before,.edit::before{counter-reset:t var(--target);content:counter(t,token)}
+.prompt b::before{color:var(--green)}
+.arrow{color:#8aa1c4;font-family:Arial,sans-serif;font-weight:400}
+.prompt .arrow{margin-left:auto;padding:0 15px}
+.probe .status{gap:6px}
+.tag,.caption,.lessons{font-size:13px;color:var(--muted)}
+.tag{background:var(--soft);border-radius:6px;padding:3px 8px}
+.tag::before{content:"Unseen pair"}
+@container style(--offset:0){.tag::before{content:"Same name twice"}}
+@container style(--offset:1) or style(--offset:2){.tag::before{content:"In training"}}
+@container style(--offset:6) or style(--offset:7){.tag::before{content:"Reversed training pair"}}
+.query{justify-content:space-between;gap:10px;font-size:clamp(28px,3.1vw,36px);margin:18px 0 15px}
+.pick,.edit{position:relative;display:inline-block}
+.pick select,.edit{border-radius:8px;letter-spacing:inherit;appearance:none;width:100%;color:var(--ink);background:#eff4fd;padding:6px 26px 6px 10px}
+.pick select{font-size:inherit;font-family:inherit;line-height:1.3}
+.pick select:hover,.edit:hover{background:#e4edff}
+.pick::after,.edit::after{position:absolute;content:"";pointer-events:none;top:43%;right:11px;height:6px;width:6px;transform:rotate(45deg);border:solid var(--muted);border-width:0 1.5px 1.5px 0}
+.pick::before{position:absolute;content:"";bottom:-4px;width:calc(var(--attention) * 100%);height:3px;background:var(--green);border-radius:4px}
+.answer{--target:var(--winner);color:var(--blue);font-weight:600;min-width:2.55em}
+.caption{display:flex;align-items:center;gap:6px}
+.caption::before{content:"";display:inline-block;background:var(--green);height:3px;width:14px;border-radius:3px}
+.confidence{color:var(--blue);font-weight:600;font-size:14px}
+.confidence::before,.distribution li::after{
+ counter-reset:part round(down,var(--tenths) / 10,1) decimal mod(var(--tenths),10);
+ content:if(style(--tenths:1000):">99.9%";style(--tenths:0):"<0.1%";else:counter(part) "." counter(decimal) "%")
+}
+.confidence::before{--tenths:round(nearest,1000 * var(--peak),1)}
+.toolbar{border-top:1px solid var(--line);padding:16px 26px;gap:18px}
+.actions{gap:12px;font-weight:600}
+.buttons{background:var(--soft);gap:2px;padding:3px}
+.buttons label{padding:7px 0;text-align:center;min-width:42px}
+.buttons label:hover{background:#dce6ff}
+.buttons label[for=s32],.buttons #s32:checked+label{background:var(--blue);color:white;min-width:142px;font-weight:600}
+.buttons label[for=s32]:hover{background:#1639cd}
+.buttons label[for=s32]::before{content:"Train "}
+.buttons label[for=s32]::after{content:" steps"}
+.buttons #s32:checked+label::before{content:"✓ "}
+.grade{font-size:14px;color:var(--muted);text-align:right}
+.grade strong{font-size:18px;color:var(--ink)}
+.grade strong::before{counter-reset:n var(--correct);content:counter(n) " / 48"}
+.custom{display:none}
+.test{font-weight:600;counter-reset:pred var(--target) ans var(--key)}
+.test::before{content:counter(pred,token);color:if(style(--hit:1):var(--green);else:var(--orange))}
+.test::after{content:if(style(--hit:1):" ✓";else:" / " counter(ans,token));font-size:12px;color:var(--muted)}
+.tests .pair{grid-template-columns:1fr 30% 30%}
+.tests .pairs{padding:4px 0 0}
+form:has(.edit option:not([value=auto]):checked) .tests{display:none}
+form:has(.edit option:not([value=auto]):checked) .custom{display:block}
+form:has(.edit option:not([value=auto]):checked) .grade{display:none}
+summary{font-size:15px;font-weight:600;color:var(--blue)}
+#examples{border-top:1px solid var(--line)}
+#examples summary{padding:13px 26px}
+#examples p{font-size:14px;margin:0 26px 12px}
+.pairs{display:grid;grid-template-columns:1fr 1fr;gap:6px 5%;padding:0 26px 22px}
+.pair{display:grid;grid-template-columns:1fr 25% 25%;gap:8px;align-items:center;font-size:15px}
+.pair:first-child,.pair:nth-child(2){color:var(--muted);font-size:13px}
+.edit{font-weight:500;color:var(--green);padding:6px 20px 6px 10px}
+.edit:has(option:not([value=auto]):checked){background:#daf4ee}
+.edit select{position:absolute;inset:0;opacity:0;width:100%}
+.instruments{display:grid;grid-template-columns:43% 53%;gap:4%;padding:30px 5px 23px}
+.numbers{gap:10px;margin-bottom:15px}
+.loss{font-size:18px;color:var(--blue);font-weight:600}
+.loss::before{counter-reset:whole round(down,var(--fixed) / 10000,1) fraction mod(var(--fixed),10000);content:if(style(--fixed:0):"<0.0001";else:counter(whole) "." counter(fraction,digits))}
+.curve{position:relative;display:flex;align-items:flex-end;gap:3px;height:110px;border-bottom:1px solid #b9cbe4;background:repeating-linear-gradient(to bottom,#cedcf1 0 1px,transparent 1px 25%)}
+.curve i{flex:1;height:clamp(3px,calc(var(--sample) / var(--L0) * 100%),100%);background:var(--blue);border-radius:2px 2px 0 0;opacity:clamp(0,calc(1 + var(--steps) - var(--index)),1)}
+.curve::after{content:"";position:absolute;inset:0;pointer-events:none}
+form:has(#s0:checked) .curve::after{content:"Train to see the loss at each step";display:grid;place-items:center;font-size:14px;color:var(--muted)}
+.guides,.matrix,.map-key{font-size:12px;color:var(--muted)}
+.guides{margin-top:8px}
+.weights{display:grid;grid-template-columns:8fr 8fr 8fr 8fr 8fr 10fr;gap:10px}
+.matrix{text-align:center}
+.matrix>span{height:110px;display:grid;align-content:start;grid-template-columns:repeat(var(--cols),1fr);grid-auto-rows:1fr;grid-template-rows:repeat(10,1fr);gap:2px;margin-bottom:8px}
+.matrix i{background:color-mix(in srgb,var(--orange) calc(50% - 50% * sign(var(--weight))),var(--blue));opacity:clamp(.08,calc(abs(var(--weight)) * .9),1);border-radius:1px}
+.map-key{gap:6px}
+.map-key i{width:10px;height:10px;background:var(--blue);border-radius:2px}
+.map-key i:first-child{background:var(--orange)}
+.map-key i:last-of-type{margin-left:5px}
+.notes{border-top:1px solid #c6d6ed;padding:16px 5px;display:flex;flex-wrap:wrap;gap:13px;justify-content:space-between}
+.notes details[open]{width:100%}
+.notes p{font-size:15px;max-width:78ch;margin:10px 0}
+.distribution{display:grid;grid-template-columns:repeat(2,1fr);gap:6px 35px;padding:16px 0}
+.distribution li{--color:var(--muted);--tenths:round(nearest,1000 * var(--chance),1);display:grid;align-items:center;grid-template-columns:50px 1fr 62px;gap:12px;font-size:14px;color:var(--color)}
+.distribution li::after{text-align:right}
+.distribution i{height:7px;border-radius:5px;background:linear-gradient(to right,var(--color) calc(100% * var(--chance)),#d7e3f5 0)}
+footer{color:var(--muted);font-size:13px;gap:8px;flex-wrap:wrap;padding:5px}
+.compat{display:block;padding:26px 0}
+form{display:none}
+@property --test{syntax:"<number>";inherits:true;initial-value:0}
+main{--test:if(style(--on:1):exp(0);else:0);--on:1}
+@container style(--test:1){.compat{display:none}form{display:block}}
+@media(max-width:850px){
+ .lesson,.probe{padding:20px 16px}.toolbar{padding:14px 16px}.pick select{padding-left:8px;padding-right:22px}
+ .prompt,.query{font-size:24px}.query{gap:6px}.prompt b{min-width:54px}.weights{gap:6px}
+}
+@media(max-width:740px){
+ main{padding:24px 14px}.brand{font-size:25px;gap:9px}.mark i{width:7px}.mark i:last-child{height:29px}
+ header{justify-content:center;flex-wrap:wrap;gap:10px;margin-bottom:24px}
+ nav>*{padding:7px 10px;font-size:13px}.title{align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+ .title p{font-size:15px}.panes,.instruments,.distribution{grid-template-columns:100%}
+ .lesson{border-right:none;border-bottom:1px solid var(--line)}
+ .prompt{justify-content:start;gap:8px;margin-top:10px}.prompt .arrow{margin-left:4px;padding:0}.prompt+.prompt{margin-top:3px}
+ .prompt,.query{font-size:clamp(20px,6.2vw,28px)}.query{justify-content:start;gap:clamp(6px,2.2vw,14px)}
+ .pick select{padding:5px 19px 5px 6px}.pick::after{right:7px;width:5px;height:5px}
+ .toolbar{flex-direction:column;gap:12px}.actions{gap:8px}.buttons label{min-width:34px}
+ .buttons label[for=s32],.buttons #s32:checked+label{min-width:124px}
+ .pairs{grid-template-columns:100%;padding:0 16px 16px}.pair:nth-child(2){display:none}
+ #examples summary{padding:12px 16px}#examples p{margin:0 16px 10px}
+ .instruments{gap:22px;padding:25px 4px 20px}.matrix>span{gap:1px;height:clamp(60px,17vw,100px)}.matrix{font-size:11px}
+ .tools{font-size:13px}.caption,.confidence{font-size:12px}.curve{height:90px}
+}
+@media(max-width:400px){
+ main{padding:18px 10px}.lesson,.probe{padding:16px 12px}.query{gap:5px}.actions>span{display:none}
+ .caption{font-size:11px}.map-key{font-size:11px}.weights{gap:4px}.matrix{font-size:10px}
+ .query,.prompt{font-size:clamp(18px,5.9vw,23px)}.toolbar{padding:12px 8px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<a class="brand" href="index.html"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Aftertype</a>
+<nav aria-label="Aftertype"><a href="index.html">Stories</a><strong aria-current="page">Train</strong><a href="attempts.html">Attempts</a><a href="https://github.com/imranbarbhuiya/aftertype" aria-label="Source code on GitHub">Source ↗</a></nav>
+</header>
+<p class="compat">This experiment needs CSS math, style queries and inline conditionals. Open it in a recent version of Chrome.</p>
+<form autocomplete="off">
+<div class="title">
+<div>
+<h1>Teach CSS a new language</h1>
+<p class="hint-before">Start with random weights. Train on 32 examples, then flip the answers.</p>
+<p class="hint-middle">Try more steps. Can the model pick the right name on a pair it’s never seen?</p>
+<p class="hint-edited">Your edits stay fixed when you flip the preset. Reset clears all edits.</p>
+<p class="hint-after">Flip the answers to retrain from scratch. Try a new pair or switch dax to wug.</p>
+</div>
+<div class="tools"><label>Seed {{SEED}}</label><button type="reset">Reset</button></div>
+</div>
+<div class="engine">
+{{START}}
+<div class="readout">
+<div class="workshop">
+<div class="panes">
+<section class="lesson">
+<div class="status"><h2>Examples</h2>
+<input id="flip" type="checkbox"><label for="flip" class="switch"><span>Flip answers</span></label></div>
+<div class="prompt">Mia Ben dax <span class="arrow">→</span><b style="--target:var(--y0)"></b></div>
+<div class="prompt">Mia Ben wug <span class="arrow">→</span><b style="--target:var(--y1)"></b></div>
+</section>
+<section class="probe">
+<div class="status"><h2>Prediction</h2><span class="tag"></span></div>
+<div class="query">{{QUERY}} <span class="arrow">→</span><output class="answer" aria-label="Top prediction"></output></div>
+<div class="status"><span class="caption">Attention to each token</span><span class="confidence"> probability</span></div>
+</section>
+</div>
+<div class="toolbar">
+<div class="actions"><span>Steps</span><div class="buttons" role="radiogroup" aria-label="Training steps">{{STEPS}}</div></div>
+<p class="grade"><strong></strong> correct on unseen prompts</p>
+<p class="custom">Custom answers · no test key</p>
+</div>
+<details id="examples">
+<summary>Edit the 32 training answers</summary>
+<p>Each pair has two answers, one for each made-up word. Your edits override the preset even when you flip it. Choose “Use preset” to undo one edit.</p>
+<div class="pairs">
+<div class="pair"><span>Names</span><span>dax</span><span>wug</span></div>
+<div class="pair"><span>Names</span><span>dax</span><span>wug</span></div>
+{{TARGETS}}
+</div>
+</details>
+</div>
+<div class="instruments">
+<section>
+<div class="numbers"><h2>Training loss</h2><span class="loss"></span></div>
+<div class="curve" aria-label="Cross-entropy at each training step">{{BARS}}</div>
+<div class="guides"><span>Start</span><span>8</span><span>16</span><span>24</span><span>32 steps</span></div>
+</section>
+<section>
+<div class="numbers"><h2>376 weights</h2><div class="map-key"><i></i> Negative <i></i> Positive</div></div>
+<div class="weights" aria-label="Current weights by matrix">{{WEIGHTS}}</div>
+</section>
+</div>
+<div class="notes">
+<details><summary>All 10 probabilities</summary><ul class="distribution">{{OUTPUTS}}</ul></details>
+<details class="tests"><summary>Results for 48 prompts</summary>
+<p>The model has never trained on these name pairs in either order. A check mark means the top prediction matched the preset. For a miss, the expected answer follows the slash.</p>
+<div class="pairs">
+<div class="pair"><span>Names</span><span>dax</span><span>wug</span></div>
+<div class="pair"><span>Names</span><span>dax</span><span>wug</span></div>
+{{TESTS}}
+</div></details>
+<details><summary>How it works</summary>
+<p>There are eight names and two made-up words. In the first preset, dax means pick the first name and wug means pick the second. Choose “Flip answers” to swap those targets. The model sees three tokens and learns to predict a fourth from all ten possibilities.</p>
+<p>Each step uses all 32 examples. CSS calculates attention, probabilities and cross-entropy loss, works backwards to get gradients, then updates all 376 weights with Adam. Lower loss means the model assigns more probability to the examples’ answers.</p>
+<p>Each seed starts from a different set of random numbers. Seed 11 was chosen for a clear result. Other seeds can miss some answers. The test covers 48 prompts whose name pairs never appear in training in either order. Custom answers have no predefined test score.</p>
+<p>Changing the seed, steps or answers rebuilds the run. Changing the prediction inputs only tests the result. The page saves no model. <a href="https://github.com/imranbarbhuiya/aftertype">Explore the source ↗</a></p>
+</details>
+</div>
+</div>
+{{END}}
+</div>
+</form>
+<footer><span>Single-head attention · 32 training examples</span><span>CSS only · No JavaScript or Wasm</span></footer>
+</main>
+</body>
+</html>
