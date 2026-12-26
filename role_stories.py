@@ -95,13 +95,15 @@ def retrieve(p, x):
     return word, age, gain
 
 
-def adjust(scores, p, x, owner=0, owner_gain=0):
+def adjust(scores, p, x, owner=0, owner_gain=0, *, exclude=None):
     word, _, gain = retrieve(p, x)
     # An explicit read from the mutable owner table takes precedence over
     # older mentions. If both point to the same person, use the larger boost.
     claimed = (vocabulary()[word] // STRIDE == PERSON) & (owner_gain > 0)
     credit = np.where(owner == word, np.maximum(0, gain - owner_gain), 0)
     gain = np.where(claimed, credit, gain)
+    if exclude is not None:
+        gain = np.where(exclude, 0, gain)
     # Limit new evidence relative to the strongest original prediction.
     rows = np.arange(len(x))
     scores[rows, word] += np.minimum(

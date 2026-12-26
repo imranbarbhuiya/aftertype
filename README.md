@@ -4,9 +4,57 @@
 
 Aftertype runs trained language models in the browser’s CSS engine. In desktop Chrome, type an opening in the text field and press Tab. CSS computes attention, next-token probabilities and a new draw for each generated word or period. Each demo is a single HTML file you can open offline. There’s no JavaScript, WebAssembly, inference server or separate download for the weights.
 
+## Who got the ball back?
+
+Open [Story events](https://aftertype.parbez.me/) in Chrome or save [index.html](index.html) for offline use. The opening ends just before a name.
+
+> Jerry kicked the ball. Timmy caught it. He gave it to Lily. Lily gave it back. The ball was now with **Timmy**.
+
+Change `Timmy` to `Ben` and press Tab. The leading word switches from **Timmy** (71.2%) to **Ben** (71.7%). Change `Lily gave it back` to `Lily kept it` and the prediction switches to **Lily**. Turn off **Events** on the original prompt and the previous model puts **a** first (32.9%). These are first-token probabilities. Turn off **Temperature** to always take the top choice.
+
+The arrows show the last four changes of holder for the object in the question. Try replacing the ending with `The boy who kicked the ball was` or `The boy who caught the ball was`. The history stays **Jerry → Timmy → Lily → Timmy**, but the answers are **Jerry** and **Timmy**.
+
+### Which parts are learned?
+
+The **1,326,972-parameter** model keeps all the Story roles weights frozen. A new [4,971-parameter network](story/events.json) learns which events to record and what to ask about them. The [vocabulary classes](story/events.py), rules for resolving references and the return operation are hand-written. The [stylesheet](story/event_css.py) runs both the network and the rules for each prediction.
+
+1. A 32-unit ReLU layer reads word-class counts, the last class or a boundary marker, and whether a name came before the action. At a period or selected conjunction, it can record a holder, pass, show, return or skip. For an unfinished clause it can ask for a current, first or previous holder, an actor or recipient, or pass.
+2. CSS keeps the ten most recent recorded events. Each holds the verb class, object reference and names on either side of the action. It replays complete clauses of up to 16 tokens inside the selected 32- or 128-token window, oldest first. A clipped clause whose left boundary is missing cannot supply a fact.
+3. Each object has its own history. A handoff saves the previous holder and a return undoes one handoff. With `it`, a named giver's most recently held object still in their possession takes precedence over the most recent object in the story. With an unnamed giver, the reader assumes the current holder.
+4. When the reader finds an answer, it replaces the boosts from **Roles** and **Track owners**. It raises one score by at most 14, capped at 2 above the previous highest score. Repetition penalties and sampling still apply. Without an answer, the original model takes over.
+
+The [trainer](train_events.py) used 81,920 synthetic observations and 47,010 prefixes from the first 2,048 training stories where the next token wasn't a recognized person. Those prefixes teach it to abstain. Retraining for 14 epochs reproduced the packaged weights byte for byte.
+
+### Can it follow several handoffs?
+
+Two tests written independently after the weights were frozen compare the highest-scoring word across the full vocabulary. The prompts reuse situations with controlled edits. Each count measures predictions across those variations.
+
+| Test | Story roles | Story events |
+| --- | ---: | ---: |
+| Who got it back? | 0/48 | 48/48 |
+| Who gave it away next? | 8/48 | 48/48 |
+| The holder kept it or did not return it | 34/48 | 48/48 |
+| Two successive returns | 0/24 | 24/24 |
+| **[Return and giver test](compare_returns.py)** | **42/168** | **168/168** |
+| **[Zero to four returns](compare_stack.py)** | **9/60** | **60/60** |
+
+The first test swaps two objects in 12 situations. The second asks five questions along each of 12 routes. It keeps the endpoints fixed, swaps two intermediate people and hides all candidate names outside the last 32 tokens. Events got both versions right in all 12 pairs where the answer changed. The exercise defines each “gave it back” as retracing one step. Real conversation can give it a different meaning.
+
+On the [development prompts](compare_events.py) used to refine the reader, current holders improved from 46/96 to 96/96 and earlier actors from 20/96 to 85/96. The older [handoff test](compare_updates.py) improved from 37/64 to 44/64 and [actor and place pairs](compare_roles.py) from 75/96 to 77/96.
+
+**Where it breaks.** Try `A bird dropped a key. Luna picked it up. Then Ann took the key from her. The one who picked up the key was`. The model chooses Ann instead of Luna. The short clauses and fixed vocabulary miss some actions, ambiguous pronouns can bind to the wrong person and two different balls share one history.
+
+### Does this improve ordinary stories?
+
+On 169,754 held-out TinyStories prefixes, the new reader identified 11 possible queries and supplied zero answers. Both models got **87,491** next words or periods right (51.540%) with perplexity 7.1436. The gains above are specific to the tested questions. The uncompressed page grew from 17.95 MB to 18.19 MB.
+
+With networking and page scripts disabled, Chrome 159 passed all 49 [compiled checks](verify_stories.py). Across 28 interactive settings at widths of 390 and 1,280 pixels, all 40 generated tokens and expert selections matched Python. Maximum absolute error was below 0.000007 for 28,728 first-token probabilities and 9,120 attention values.
+
+For a speed comparison on a shared Apple M3 Mac, I alternated offline pages and entered the painting prompt below with a lowercase initial `m` at temperature 0.6 and seed 27164. Both produced the same seven tokens. Across three edits per model, median time from Tab to completion was 4.31 s (4.07–4.46) for Roles and 4.59 s (4.57–4.92) for Events. The ranges show the variation in these short runs.
+
 ## Who painted the star?
 
-Open [Story roles](https://aftertype.parbez.me/) in Chrome or download [index.html](index.html). The first prediction comes from a **1,322,001-parameter model** that can link a word in the current phrase to a person or place mentioned up to 128 tokens ago.
+Open [Story roles](https://aftertype.parbez.me/roles) in Chrome or download [roles.html](roles.html). The first prediction comes from a **1,322,001-parameter model** that can link a word in the current phrase to a person or place mentioned up to 128 tokens ago.
 
 > Mia painted a star. Lily painted a fish. The girl who painted the star was **Mia**.
 
@@ -43,17 +91,17 @@ Counting each prompt separately gives 66/192 and 155/192. On the other 16 prompt
 
 On 169,754 held-out TinyStories predictions, the top choice was correct **87,491** times (51.540%), down three from Experts (51.542%). Perplexity rose from 7.1430 to 7.1436. On the same [160 sampled stories](compare_memory.py), 54 repeated a three-token sequence, up from 52. Both models mentioned the original subject after 32 tokens in 79 stories. Neither reached the length cap.
 
-The standalone file grew from 16.82 MB to 17.95 MB before compression. The homepage starts at temperature 0.6. Experts still starts at 0.9. For a timing comparison, I used the same kite prompt, seed 27164 and temperature 0.9 on both. I alternated the pages, changing the case of the first letter and pressing Tab. Both produced the same nine tokens. Across three edits per model in offline Chrome 159 on a shared Apple M3 Mac, median time from Tab to completion was 4.69 seconds for Experts (4.66–4.87) and 5.04 seconds for Roles (4.92–5.45).
+The standalone file grew from 16.82 MB to 17.95 MB before compression. Story roles starts at temperature 0.6. Experts still starts at 0.9. For a timing comparison, I used the same kite prompt, seed 27164 and temperature 0.9 on both. I alternated the pages, changing the case of the first letter and pressing Tab. Both produced the same nine tokens. Across three edits per model in offline Chrome 159 on a shared Apple M3 Mac, median time from Tab to completion was 4.69 seconds for Experts (4.66–4.87) and 5.04 seconds for Roles (4.92–5.45).
 
 With JavaScript and networking disabled, Chrome passed all 56 [compiled checks](verify_stories.py). A separate interactive run matched Python on all 25 generated tokens and expert selections across 19 settings. Maximum absolute error stayed below 0.000007 for 19,494 first-token probabilities and 5,700 attention values. The run included a name exactly 128 tokens back, both memory lengths and a handoff with owner tracking on and off.
 
 ### Can I try it on an iPhone?
 
-On a compatible iPhone, open [Stories](https://aftertype.parbez.me/) and tap **Star** or **Fish**. On [Mixture of experts](https://aftertype.parbez.me/experts), the buttons are **Gave** and **Showed**. These buttons supply the opening tokens. The same full model calculates the next word on the phone. It starts with one prediction so you can check the answer quickly. Choose a sentence length to continue.
+On a compatible iPhone, open [Stories](https://aftertype.parbez.me/) and tap **Timmy** or **Ben**. On [Story roles](https://aftertype.parbez.me/roles), use **Star** or **Fish**. On [Mixture of experts](https://aftertype.parbez.me/experts), the buttons are **Gave** and **Showed**. These buttons supply the opening tokens. The same full model calculates the next word on the phone. It starts with one prediction so you can check the answer quickly. Choose a sentence length to continue.
 
 Choose **Custom** to enter up to six words, one per box, then tap **Generate**. Empty boxes are skipped. A period takes one box and words outside the vocabulary appear as `?`. Longer prompts work in desktop Chrome.
 
-Why separate boxes? In iOS 27.3 Simulator Safari, the blank font measured `now with` as the sum of two individual widths. The desktop reader expects the pair to encode a single number. The simulator also dropped earlier measurements as it stepped through the prompt. The [alternate reader](story/alternate.py) gives each word its own CSS size container so it needs neither cross-space shaping nor timed captures. This reader is available on Stories, [Mixture of experts](https://aftertype.parbez.me/experts) and [Object memory](https://aftertype.parbez.me/objects). Older experiments can still stall on the same input.
+Why separate boxes? In iOS 27.3 Simulator Safari, the blank font measured `now with` as the sum of two individual widths. The desktop reader expects the pair to encode a single number. The simulator also dropped earlier measurements as it stepped through the prompt. The [alternate reader](story/alternate.py) gives each word its own CSS size container so it needs neither cross-space shaping nor timed captures. This reader is available on Stories, [Story roles](https://aftertype.parbez.me/roles), [Mixture of experts](https://aftertype.parbez.me/experts) and [Object memory](https://aftertype.parbez.me/objects). Older experiments can still stall on the same input.
 
 If the full page is too heavy or the browser lacks required CSS features, open [Lite](https://aftertype.parbez.me/lite) directly. Its [compiler](build_lite.py) caches the final 64-number representation and memory adjustments for each of six prompts. The stylesheet runs the trained output layer, computes scores for all 1,023 words and the period, and uses grid order to show the top three. Lite only predicts one token and has no free typing.
 
@@ -167,8 +215,9 @@ The [word groups](story/objects.py) are hand-defined. They include 83 object wor
 | Object memory | 258,812 | 49.781% |
 | Mixture of experts | 1,315,643 | 51.542% |
 | Story roles | 1,322,001 | 51.540% |
+| Story events | 1,326,972 | 51.540% |
 
-All seven rows use the same 169,754 targets from 1,024 held-out TinyStories passages. Moving from Associative memory to Object memory added 12,307 parameters and lost 12 correct predictions overall. Perplexity went from 7.8928 to 7.8938. Across the same 160 sampled stories, 59 repeated a three-token sequence, up from 58. The model still loses the plot.
+All eight rows use the same 169,754 targets from 1,024 held-out TinyStories passages. Moving from Associative memory to Object memory added 12,307 parameters and lost 12 correct predictions overall. Perplexity went from 7.8928 to 7.8938. Across the same 160 sampled stories, 59 repeated a three-token sequence, up from 58. The model still loses the plot.
 
 ### Testing changes of owner
 
@@ -437,7 +486,7 @@ In a separate local Chrome 159 run with page scripts and networking disabled, al
 
 The demo can still use substantial browser memory. Try **Next token** for a cheaper preview.
 
-**Hosting note.** The homepage, [Mixture of experts](https://aftertype.parbez.me/experts), [Object memory](https://aftertype.parbez.me/objects), [Associative memory](https://aftertype.parbez.me/associations), [Story memory](https://aftertype.parbez.me/memory), [Two blocks](https://aftertype.parbez.me/deep), [Sampling](https://aftertype.parbez.me/sampling) and [Long stories](https://aftertype.parbez.me/long) allow HTTP compression. On Cloudflare, a configuration rule disables Real User Monitoring for the exact hostname `aftertype.parbez.me` so the edge does not inject an analytics script. If you host a copy with automatic analytics, disable injection for your hostname or keep `no-transform` on these pages too. The [earlier demos](_headers) still use `no-transform`.
+**Hosting note.** The homepage, [Story roles](https://aftertype.parbez.me/roles), [Mixture of experts](https://aftertype.parbez.me/experts), [Object memory](https://aftertype.parbez.me/objects), [Associative memory](https://aftertype.parbez.me/associations), [Story memory](https://aftertype.parbez.me/memory), [Two blocks](https://aftertype.parbez.me/deep), [Sampling](https://aftertype.parbez.me/sampling) and [Long stories](https://aftertype.parbez.me/long) allow HTTP compression. On Cloudflare, a configuration rule disables Real User Monitoring for the exact hostname `aftertype.parbez.me` so the edge does not inject an analytics script. If you host a copy with automatic analytics, disable injection for your hostname or keep `no-transform` on these pages too. The [earlier demos](_headers) still use `no-transform`.
 
 ### Two-sentence version
 
@@ -578,6 +627,23 @@ This is a word completer. It can invent spellings and has no sentence context. T
 
 Python is only used for training, compilation and reference checks. Run these commands from the repository root with uv installed. The supplied checkpoints are sufficient to build the model demos. The [archive](attempts.html) and [original prototype](first.html) are static files.
 
+### Story events
+
+```sh
+uv run --python 3.13 build_stories.py --events
+uv run --python 3.13 test_events.py
+uv run --python 3.13 compare_events.py
+uv run --python 3.13 compare_returns.py
+uv run --python 3.13 compare_stack.py
+uv run --python 3.13 compare_updates.py --model events
+uv run --python 3.13 compare_roles.py --model events
+uv run --python 3.13 memory_stories.py --events --evaluate
+uv run --python 3.13 compare_memory.py --model events --stories
+uv run --python 3.13 verify_stories.py --events
+```
+
+Open `check-events.html` in Chrome. It compares the compiled homepage with [Python](event_stories.py), including the reader’s decision, answer and four history positions at each step. To replay an opening, use `uv run --python 3.13 memory_stories.py --events --temperature 0.6 "Your opening"`. To retrain the reader, run `uv run --python 3.13 train_events.py` and rebuild the page.
+
 ### Story roles
 
 ```sh
@@ -591,7 +657,7 @@ uv run --python 3.13 compare_memory.py --model roles --stories
 uv run --python 3.13 verify_stories.py --roles
 ```
 
-Open `check-roles.html` in Chrome to check the compiled homepage against Python. To replay an opening, use `uv run --python 3.13 memory_stories.py --roles --temperature 0.6 "Your opening"`. To retrain only the reader, run `uv run --python 3.13 train_roles.py` and rebuild the page.
+Open `check-roles.html` in Chrome to check the archived Story roles page against Python. To replay an opening, use `uv run --python 3.13 memory_stories.py --roles --temperature 0.6 "Your opening"`. To retrain only the reader, run `uv run --python 3.13 train_roles.py` and rebuild the page.
 
 ### Mixture of experts
 
@@ -681,7 +747,7 @@ uv run --python 3.13 verify_stories.py --sample
 uv run --python 3.13 verify_stories.py
 ```
 
-The build writes `index.html`, `objects.html`, `associations.html`, `memory.html`, `deep.html`, `sampling.html`, `stories.html` and `long.html`. To replay a run, use the seed shown on the page and the same prompt, temperature, length and repeat setting. Add `--rank 1`, `--rank 2` or `--rank 3` for a forced first choice. The CLI assumes all heads are active and prints vocabulary words in lowercase.
+The build writes `index.html`, `roles.html`, `experts.html`, `objects.html`, `associations.html`, `memory.html`, `deep.html`, `sampling.html`, `stories.html` and `long.html`. To replay a run, use the seed shown on the page and the same prompt, temperature, length and repeat setting. Add `--rank 1`, `--rank 2` or `--rank 3` for a forced first choice. The CLI assumes all heads are active and prints vocabulary words in lowercase.
 
 Open `check-sampling.html` in Chrome for 62 green checks of the eight-token sampler, or `check-stories.html` for 60 checks of the earlier two-sentence version. They cover all eight decoded IDs, the first-step distribution, the top three choices and each step’s winner and attention values.
 

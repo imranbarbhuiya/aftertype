@@ -95,10 +95,19 @@ def readout(p, output, x, *, refined=None):
         from object_stories import adjust as update
 
         owner, owner_gain = update(scores, p, output, x)
+    if "eventIn" in p:
+        import event_stories
+
+        answers, _, _ = event_stories.retrieve(p, x)
+        # When replay supplies an answer it replaces competing name boosts.
+        if "writeFilter" in p:
+            rows = np.flatnonzero(answers)
+            scores[rows, owner[rows]] -= owner_gain[rows]
+        event_stories.adjust(scores, answers)
     if "roleInput" in p:
         from role_stories import adjust as retrieve
 
-        retrieve(scores, p, x, owner, owner_gain)
+        retrieve(scores, p, x, owner, owner_gain, exclude=answers if "eventIn" in p else None)
     return softmax(scores, 1)
 
 

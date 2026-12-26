@@ -26,6 +26,8 @@ from story import (
     depth,
     depth_css,
     depth_ui,
+    event_ui,
+    events,
     expert_ui,
     experts,
     long,
@@ -134,7 +136,9 @@ def build(
     updates=False,
     routed=False,
     aligned=False,
+    replay=False,
 ):
+    aligned = aligned or replay
     routed = routed or aligned
     updates = updates or routed
     associations = associations or updates
@@ -151,7 +155,9 @@ def build(
         if classic
         else sampling.LONG_LIMIT
     )
-    if aligned:
+    if replay:
+        data = events.load()
+    elif aligned:
         data = roles.load()
     elif routed:
         data = experts.load()
@@ -300,9 +306,12 @@ def build(
             expert_ui.customize(fields)
             if aligned:
                 role_ui.customize(fields)
-            else:
+                if replay:
+                    event_ui.customize(fields)
+            if not replay:
+                label = "Roles" if aligned else "Experts"
                 fields["STORIES_LINK"] = (
-                    '<a href="index.html">Stories</a><strong aria-current="page">Experts</strong>'
+                    f'<a href="index.html">Stories</a><strong aria-current="page">{label}</strong>'
                 )
                 fields["SAMPLING_CSS"] += (
                     "@media(max-width:390px){nav>*{padding-inline:5px}nav{font-size:12px}}"
@@ -332,7 +341,8 @@ def build(
     for key, value in fields.items():
         page = page.replace("{{" + key + "}}", str(value))
     if updates:
-        page = alternate.install(page, words, role_ui.PRESETS if aligned else None)
+        presets = event_ui.PRESETS if replay else role_ui.PRESETS if aligned else None
+        page = alternate.install(page, words, presets)
     if "{{" in page:
         raise ValueError("Missing template value")
     dest.write_text(page)
@@ -360,9 +370,12 @@ if __name__ == "__main__":
         "--objects", action="store_true", help="Build the object memory experiment"
     )
     version.add_argument("--experts", action="store_true", help="Build the mixture of experts")
+    version.add_argument("--events", action="store_true", help="Build the event history reader")
     version.add_argument("--roles", action="store_true", help="Build the actor and place reader")
     args = parser.parse_args()
-    if args.experts:
+    if args.roles:
+        build(args.out or Path("roles.html"), aligned=True)
+    elif args.experts:
         build(args.out or Path("experts.html"), routed=True)
     elif args.objects:
         build(args.out or Path("objects.html"), updates=True)
@@ -377,8 +390,9 @@ if __name__ == "__main__":
     elif args.sample:
         build(args.out or Path("sampling.html"))
     else:
-        build(args.out or Path("index.html"), aligned=True)
-        if not (args.roles or args.out):
+        build(args.out or Path("index.html"), replay=True)
+        if not (args.events or args.out):
+            build(Path("roles.html"), aligned=True)
             build(Path("experts.html"), routed=True)
             build(Path("objects.html"), updates=True)
             build(Path("associations.html"), associations=True)
