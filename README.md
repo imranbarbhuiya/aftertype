@@ -8,6 +8,10 @@ Aftertype runs trained language models in Chrome’s CSS engine. One text field 
 
 Open [Story memory](https://aftertype.parbez.me/) in desktop Chrome or download [index.html](index.html). The new model has **219,123 parameters**. Its two attention blocks still use 32 tokens. A separate learned memory can use the most recent **128 tokens**, including the generated continuation.
 
+[Watch the 27-second demo](https://github.com/user-attachments/assets/6a804331-0834-4167-b9aa-629fdb958001). The recording uses real Chrome output with a pointer overlay and shortened pauses between edits.
+
+https://github.com/user-attachments/assets/6a804331-0834-4167-b9aa-629fdb958001
+
 1. Select **1 token**, set **Temperature** to **Off** and leave **Memory** at **128**. The opening mentions Lily’s ball 42 tokens before the prediction. The model gives `ball` **77.4%**.
 2. Change the first `ball` to `kite` and press Tab. The highest probability moves to `kite` at **35.8%**.
 3. Select **32**. The earlier part fades. With either object, the model now sees exactly the same input and gives the same distribution. Its first choice is `home`.
