@@ -80,6 +80,9 @@ def install(page, words):
         default + two,
         default + two + one + '</label><label class="two"><input type="radio" id="two" name="mode">' + two,
     )
+    # Both labels for the checked default share its selected and focus styles.
+    page = page.replace(".modes input:checked+span", ".modes input:checked~span")
+    page = page.replace(".modes input:focus-visible+span", ".modes input:focus-visible~span")
     before = Path("story/alternate.html.in").read_text() + inputs
     after = close + "</div></div>\n"
     return (
