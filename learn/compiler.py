@@ -216,7 +216,9 @@ def computation(sheet):
     update_rules(sheet, graph, PARAMETERS, STEPS)
 
 
-def update_rules(sheet, graph, parameters, steps):
+def update_rules(
+    sheet, graph, parameters, steps, *, step_selector="#s", backward_when=None
+):
     updates, commit = adam(sheet, parameters)
     # Descendants beyond the requested step just pass through the last state.
     for cls, declarations in [
@@ -225,9 +227,15 @@ def update_rules(sheet, graph, parameters, steps):
         ("commit", commit),
     ]:
         arms = [
-            f"form:has(#s{n}:checked) .{cls}{n}" for n in steps if n or cls == "loss"
+            f"form:has({step_selector}{n}:checked) .{cls}{n}"
+            for n in steps
+            if n or cls == "loss"
         ]
+        if cls == "back" and backward_when:
+            sheet.rules.append(f"@container {backward_when}{{")
         sheet.rule(",\n".join(arms), declarations)
+        if cls == "back" and backward_when:
+            sheet.rules.append("}")
 
 
 def frames(steps=STEPS):

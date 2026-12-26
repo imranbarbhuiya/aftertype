@@ -11,6 +11,8 @@ N = model.MAX_TEXT
 V = len(model.ALPHABET)
 PARAMETERS = int(model.OFFSETS[-1])
 STEPS = (0, 4, 8, 16, 32)
+PRESET_STEPS = (0, 4, 8, 16)
+PRESET_RATE = 0.061
 SEEDS = (11, 0, 1, 2)
 RATE = 0.055
 LENGTH = 24
@@ -126,32 +128,49 @@ def batch(sheet):
 
 
 def checkpoints(sheet):
-    """Let the browser paint intermediate predictions between groups of updates."""
-    # A delayed local value opens the next group's CSS on a later frame.
-    # Editing text clears corpusReady. Preset and seed changes keep it set,
-    # so their identifier has to change to restart an already open chain.
-    for name in ("go", "trained", "targetSteps", "proceed"):
+    """Defer the first batch so the selected control can paint immediately."""
+    # The delayed value is local. Each checkpoint opens the next group on
+    # a later rendering frame. Preset changes always select step zero.
+    for name in ("go", "trained", "targetSteps", "proceed", "armed"):
         sheet.typed[name] = "integer"
     sheet.local.add("proceed")
     sheet.rules.append(
         ".engine{--go:1;--plan:calc(10 * var(--initial) + var(--preset,0))}"
+        # Keep the original loss and guesses visible while the first
+        # backward pass is deferred. Children can only run once it starts.
+        ".f0{--go:var(--armed)}"
     )
     for n in STEPS:
-        sheet.rules.append(f"form:has(#s{n}:checked) .engine{{--targetSteps:{n}}}")
-    boundaries = range(4, STEPS[-1], 4)
-    sheet.rules.append(",".join(f".f{i}" for i in boundaries) + "{--go:0}")
-    sheet.rules.append("@container style(--corpusReady:1) and style(--go:1){")
-    for i in (*boundaries, STEPS[-1]):
-        selected = ",".join(f"#s{n}:checked" for n in STEPS if n >= i)
+        sheet.rules.append(f"form:has(.step{n}:checked) .engine{{--targetSteps:{n}}}")
+    gate = "calc(1 - sign(abs(var(--proceed) - var(--plan))))"
+    sheet.rules.append(
+        "@container style(--corpusReady:1){"
+        "form:has(.run:checked) .engine{--proceed:var(--plan);"
+        "transition:--proceed 0s 180ms;--armed:" + gate + "}}"
+    )
+
+    # WebKit gets smaller groups and fewer total frames to retain. Earlier
+    # frames still contain the full model and moments for every parameter.
+    for i in range(2, STEPS[-1] + 1, 2):
+        compact = i % 4 != 0
+        if compact and i >= PRESET_STEPS[-1]:
+            continue
+        if compact:
+            sheet.rules.append("@container style(--compact:1){")
+        if i < STEPS[-1]:
+            sheet.rules.append(f".f{i}{{--go:0}}")
+        sheet.rules.append("@container style(--corpusReady:1) and style(--go:1){")
+        selected = ",".join(f".step{n}:checked" for n in STEPS if n >= i)
         sheet.rules.append(f"form:has({selected}) .f{i}{{--trained:{i}}}")
-        later = ",".join(f"#s{n}:checked" for n in STEPS if n > i)
+        later = ",".join(f".step{n}:checked" for n in STEPS if n > i)
         if later:
             sheet.rules.append(
                 f"form:has({later}) .f{i}{{"
-                "--proceed:var(--plan);transition:--proceed 0s 25ms;"
-                "--go:calc(1 - sign(abs(var(--proceed) - var(--plan))))}"
+                "--proceed:var(--plan);transition:--proceed 0s 90ms;--go:" + gate + "}"
             )
-    sheet.rules.append("}")
+        sheet.rules.append("}")
+        if compact:
+            sheet.rules.append("}")
 
 
 def trainer(sheet):
@@ -171,7 +190,14 @@ def trainer(sheet):
         sheet.rules.append(f".f{i}{{--L{i}:var(--loss)}}")
     graph = batch(sheet)
     sheet.rules.append("@container style(--corpusReady:1) and style(--go:1){")
-    update_rules(sheet, graph, PARAMETERS, STEPS)
+    update_rules(
+        sheet,
+        graph,
+        PARAMETERS,
+        STEPS,
+        step_selector=".step",
+        backward_when="style(--armed:1)",
+    )
     sheet.rules.append("}")
 
 

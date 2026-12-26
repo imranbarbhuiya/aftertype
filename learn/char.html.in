@@ -35,7 +35,7 @@ header{margin:0 3px 32px}
 .mark i:last-child{height:34px}
 nav,.switch{background:#dce6f7;padding:4px;border-radius:11px;font-size:14px;font-weight:500}
 nav>*,.switch label{padding:7px 15px;border-radius:8px;color:var(--muted)}
-nav strong,.switch input:checked+label{background:white;color:var(--blue);font-weight:600;box-shadow:0 1px 4px #25365c24}
+nav strong,.switch input:checked+label,form:has(.step0:checked) .switch label:first-of-type{background:white;color:var(--blue);font-weight:600;box-shadow:0 1px 4px #25365c24}
 .intro{margin:0 3px 20px}
 .intro p{margin-top:7px}
 .tools{gap:14px;font-size:14px;white-space:nowrap}
@@ -55,7 +55,7 @@ nav strong,.switch input:checked+label{background:white;color:var(--blue);font-w
 .reader-prompt:after{content:"Reading prompt…"}
 .char-reader input{z-index:1}
 .controls{margin:17px 0 21px}
-.controls p{font-size:14px}
+.controls p{font-size:14px;min-height:31px;align-content:center}
 .guide .custom,form:has(#corpus:user-valid) .guide .example{display:none}
 form:has(#corpus:user-valid) .guide .custom{display:inline}
 .switch{gap:2px;background:#eaf0fa;white-space:nowrap}
@@ -64,11 +64,19 @@ form:has(#corpus:user-valid) .guide .custom{display:inline}
 .switch label:last-child{background:var(--blue);color:white;min-width:135px;font-weight:600}
 .switch label:last-child:hover{background:#173acc}
 .switch input:checked+label:last-child{background:var(--green);color:white;font-size:0}
-.switch input:checked+label:last-child:after{content:"✓ 32 steps";font-size:14px}
+.switch input:checked+label:last-child:after{counter-reset:steps var(--targetSteps);content:"✓ " counter(steps) " steps";font-size:14px}
 input[type=radio]{position:absolute;width:1px;height:1px;clip-path:inset(50%);white-space:nowrap}
+.progress{display:none;flex-direction:column;gap:6px;min-width:0;flex:1;max-width:380px}
+.progress strong{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--blue)}
+.progress strong:before{content:"";width:12px;height:12px;border:2px solid #c6d5ff;border-top-color:currentColor;border-radius:50%}
+.progress strong:after{counter-reset:t var(--trained) g var(--targetSteps);content:counter(t) " / " counter(g) " steps";margin-left:auto;font-weight:500;font-size:13px}
+.progress i{display:block;height:5px;border-radius:3px;overflow:hidden;background:#e3ebfe}
+.progress i:before{content:"";display:block;height:100%;width:calc(100% * var(--trained) / max(1,var(--targetSteps)));background:var(--blue)}
+@keyframes spin{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:no-preference){.progress strong:before{animation:spin .85s linear infinite}}
 @container style(--corpusReady:1) and (not style(--trained:var(--targetSteps))){
- .guide>span,.guide .custom{display:none!important}
- .guide:after{counter-reset:t var(--trained) g var(--targetSteps);content:"Training… Step " counter(t) " of " counter(g)}
+ .guide{display:none}
+ .progress{display:flex}
  .switch input:checked+label:last-child{background:var(--blue)}
  .switch input:checked+label:last-child:after{content:"Training…"}
 }
@@ -133,13 +141,19 @@ main{--test:if(style(--on:1):exp(0);else:0);--on:1}
 @container style(--test:1){.compat{display:none}form{display:block}}
 @supports (-webkit-touch-callout:none) or (-webkit-nbsp-mode:space) or (not (field-sizing:content)){
  .preset{display:block;width:100%;height:46px;font-size:16px}
- .preset-only{display:inline}
+ .preset-only:not(.switch){display:inline}
+ .preset-only.samples{display:flex;gap:3px;background:#eaf0fa;border-radius:10px;padding:4px}
+ .samples label{flex:1;text-align:center;color:var(--muted);font-size:14px;font-weight:600;white-space:nowrap;padding:9px 0;border-radius:7px}
+ .lines p{display:none;color:var(--ink);margin-top:10px;min-height:2.8em}
+ .engine{--compact:1;--rate:{{PRESET_RATE}}}
+ .chart i:nth-child(n+18){display:none}
+ .preset-only.switch{display:none}
  .typed-only,.char-reader:after,.char-reader :is(#corpus,#prompt){display:none}
  .char-reader{padding-top:0;--corpusPass0:0!important;--promptPass0:0!important}
  {{PRESETS}}
 }
 @media(max-width:780px){
- .controls{flex-wrap:wrap}.metrics{gap:14px}.metric:first-child{padding-right:14px}
+ .controls{flex-wrap:wrap}.progress{flex:0 0 100%;max-width:none}.metrics{gap:14px}.metric:first-child{padding-right:14px}
  .intro{align-items:start;flex-wrap:wrap}.switch{width:100%}.switch label{flex:1}
  .tape b{width:calc((100% - 30px) / 16)}
  .lab{padding:18px}main{padding:22px 16px}nav>*{padding:6px 10px}
@@ -148,7 +162,7 @@ main{--test:if(style(--on:1):exp(0);else:0);--on:1}
  main{padding:17px 12px 32px}.lab{padding:16px 14px;border-radius:16px}
  header{flex-wrap:wrap;gap:8px;margin-bottom:22px}.brand{font-size:25px}.mark{display:none}
  .intro{gap:6px;margin-bottom:12px}.intro p{font-size:14px}
- nav{font-size:12px}nav>*{padding:6px 8px}.tools{font-size:13px}
+ nav{font-size:12px}nav>*{padding:6px}.tools{font-size:13px}
  .row>label,.result-head>label:first-child{font-size:16px}.row>p,.temperature,.result-head span{font-size:12px}
  .switch label{min-width:0;padding:8px 4px}.switch label:last-child{min-width:118px}
  .controls{gap:10px;margin:10px 0 16px}.controls p{font-size:13px}
@@ -165,7 +179,7 @@ main{--test:if(style(--on:1):exp(0);else:0);--on:1}
 <main>
 <header>
 <a class="brand" href="index.html"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Aftertype</a>
-<nav aria-label="Aftertype"><a href="index.html">Stories</a><a href="train.html">Train</a><strong aria-current="page">GPT</strong><a href="https://github.com/imranbarbhuiya/aftertype" aria-label="Source code on GitHub">Source ↗︎</a></nav>
+<nav aria-label="Aftertype"><a href="index.html">Stories</a><a href="train.html">Train</a><strong aria-current="page">GPT</strong><a href="online.html">Online</a><a href="https://github.com/imranbarbhuiya/aftertype" aria-label="Source code on GitHub">Source ↗︎</a></nav>
 </header>
 <p class="compat">This experiment needs CSS math, style queries and inline conditionals. Open it in a recent version of Chrome.</p>
 <form autocomplete="off">
@@ -173,7 +187,7 @@ main{--test:if(style(--on:1):exp(0);else:0);--on:1}
 <div class="intro">
 <div><h1>Train a tiny GPT in CSS</h1>
 <p class="typed-only">Type a line, press Tab, then train from random weights.</p>
-<p class="preset-only">Choose a line to train on. To type your own, use desktop Chrome.</p></div>
+<p class="preset-only">Pick a line, then tap Train. Use desktop Chrome to type your own.</p></div>
 <div class="tools"><label>Seed <select id="seed">{{SEEDS}}</select></label><button type="reset">Reset</button></div>
 </div>
 <section class="lab">
@@ -182,15 +196,16 @@ main{--test:if(style(--on:1):exp(0);else:0);--on:1}
 <div class="engine">
 {{START}}
 <div class="controls">
-<p class="guide"><span class="typed-only example">Try swapping red and blue after training.</span><span class="custom">Change the prompt to test the same weights.</span><span class="preset-only">Try the other kite story after training.</span></p>
+<div class="progress" role="status"><strong>Training</strong><i aria-hidden="true"></i></div>
+<p class="guide"><span class="typed-only example">Try swapping red and blue after training.</span><span class="custom">Change the prompt to test the same weights.</span><span class="preset-only">Picking a new line returns to step 0.</span></p>
 <p class="editing">Press Tab to read your text.</p><p class="error">Use 1–48 letters, spaces, commas, periods, apostrophes or !</p>
-<div class="switch" role="group" aria-label="Training steps">{{STEPS}}</div>
+{{STEPS}}
 </div>
 <div class="metrics">
 <div class="metric">
 <h2>Training loss <strong class="loss"></strong></h2>
 <div class="chart" aria-hidden="true">{{BARS}}</div>
-<div class="key"><span>Step 0</span><span>32</span></div>
+<div class="key"><span>Step 0</span><span class="typed-only">32</span><span class="preset-only">16</span></div>
 </div>
 <div class="metric">
 <h2>Characters predicted correctly <strong class="correct"></strong></h2>
@@ -212,7 +227,8 @@ main{--test:if(style(--on:1):exp(0);else:0);--on:1}
 <footer><span>1,080 parameters · 1 attention head · 8-character context</span><span>CSS only · No JavaScript or Wasm</span></footer>
 <details><summary>How does it learn?</summary>
 <p>Each character is a target. The model sees up to eight earlier characters and predicts the next one. The colored letters compare its best guesses against the training line, always using the real preceding text. Lower loss means the model gave the actual letters higher probability on average.</p>
-<p>CSS computes attention, the feed-forward layer and gradients for every weight. Each step uses Adam to update the model on the entire line. Pick a different step or edit the line to recompute from the same seed. CSS pauses every four steps so the browser can show intermediate guesses. A full run can take several seconds.</p>
+<p>CSS computes attention, the feed-forward layer and gradients for every weight. Each step uses Adam to update the model on the entire line. Pick a different step or edit the line to recompute from the same seed. CSS pauses between groups of steps so the browser can show intermediate guesses. A full run can take several seconds.</p>
+<p class="preset-only">Preset mode trains for up to 16 steps, with a learning rate of 0.061. Short runs reduce memory use. Picking a line resets the weights. The automatic prompt follows your choice.</p>
 <p>Generation starts with your prompt, then feeds the model’s own choices back in. Temperature adds repeatable sampling. Try “We love cats! We love dogs! We love cats!” with “We love” as the prompt. Compare Off and 1.0.</p>
 <p>This is a memorization experiment. It has no pretrained language knowledge. Text is lowercased, and changing the prompt alone keeps the weights fixed. Nothing is sent to a server or saved by the model.</p>
 <p class="typed-only">Use English letters, spaces, commas, periods, apostrophes and exclamation marks. An invisible font measures three characters at a time when you leave the field. If the colored letters differ from your text, try Chrome at 100% zoom.</p>
