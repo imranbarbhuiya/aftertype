@@ -29,6 +29,8 @@ from story import (
     lookup,
     memory,
     memory_ui,
+    object_ui,
+    objects,
     reader,
     sampling,
     wordfont,
@@ -116,7 +118,17 @@ def css(data, classic):
     return model.replace(" * ", "*").replace(" / ", "/").replace(", ", ",").replace(": ", ":")
 
 
-def build(dest, *, classic=False, extended=False, deep=False, history=False, associations=False):
+def build(
+    dest,
+    *,
+    classic=False,
+    extended=False,
+    deep=False,
+    history=False,
+    associations=False,
+    updates=False,
+):
+    associations = associations or updates
     history = history or associations
     deep = deep or history
     extended = extended or deep
@@ -130,7 +142,9 @@ def build(dest, *, classic=False, extended=False, deep=False, history=False, ass
         if classic
         else sampling.LONG_LIMIT
     )
-    if history:
+    if updates:
+        data = objects.load()
+    elif history:
         data = association.load() if associations else memory.load()
     elif deep:
         data = depth.load()
@@ -267,8 +281,16 @@ def build(dest, *, classic=False, extended=False, deep=False, history=False, ass
                 fields["STORIES_LINK"] = (
                     '<a href="index.html">Stories</a><strong aria-current="page">Two blocks</strong>'
                 )
-    if associations:
+    if updates:
+        object_ui.customize(fields)
+    elif associations:
         association_ui.customize(fields)
+        fields["STORIES_LINK"] = (
+            '<a href="index.html">Stories</a><strong aria-current="page">Associations</strong>'
+        )
+        fields["SAMPLING_CSS"] += (
+            "@media(max-width:390px){nav>*{padding-inline:5px}nav{font-size:12px}}"
+        )
     elif history:
         memory_ui.customize(fields)
         fields["STORIES_LINK"] = (
@@ -301,8 +323,13 @@ if __name__ == "__main__":
     version.add_argument(
         "--associations", action="store_true", help="Build the association experiment"
     )
+    version.add_argument(
+        "--objects", action="store_true", help="Build the object memory experiment"
+    )
     args = parser.parse_args()
-    if args.memory:
+    if args.associations:
+        build(args.out or Path("associations.html"), associations=True)
+    elif args.memory:
         build(args.out or Path("memory.html"), history=True)
     elif args.deep:
         build(args.out or Path("deep.html"), deep=True)
@@ -311,8 +338,9 @@ if __name__ == "__main__":
     elif args.sample:
         build(args.out or Path("sampling.html"))
     else:
-        build(args.out or Path("index.html"), associations=True)
-        if not (args.associations or args.out):
+        build(args.out or Path("index.html"), updates=True)
+        if not (args.objects or args.out):
+            build(Path("associations.html"), associations=True)
             build(Path("memory.html"), history=True)
             build(Path("deep.html"), deep=True)
             build(Path("sampling.html"))

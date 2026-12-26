@@ -10,6 +10,7 @@ from story import (
     association,
     association_css,
     memory_css,
+    object_css,
     sampling,
 )
 from story.depth import (
@@ -99,6 +100,10 @@ def network(weights, words, rules, declare, typed, local):
         association_css.cache(weights, rules, typed)
         kinds = association.types({"weights": weights, "words": words})
         association_css.explain(kinds, rules, typed)
+    objects = "writeFilter" in weights
+    if objects:
+        roles = object_css.stream(weights, words, rules, typed, local)
+        object_css.trail(roles, rules, typed)
     if memory:
         memory_css.cache(weights, words, rules, typed, local)
     # Keep the opening probabilities unchanged. Later draws can discourage
@@ -192,11 +197,15 @@ def network(weights, words, rules, declare, typed, local):
         var("boost", f"calc(2 / (1 + exp(clamp(-60,-2 * ({gate}),60))))")
     if linked:
         association_css.retrieve(weights, var, linear)
+    if objects:
+        object_css.read(weights, roles, var, linear)
     for i, col in enumerate(zip(*weights["read"]["values"])):
         expr = weighted([f"final{j}" for j in range(WIDTH)], col)
         scale = weights["read"]["scale"][i]
         bias = weights["bias"]["values"][i]
         change = sampling.adjust(i, CONTEXT - 1)
+        if objects:
+            change += object_css.adjust(i, roles[i])
         if i in sampling.EMIT:
             diff = (
                 f"abs(var(--prevOne{i},-1) - var(--c31)) + abs(var(--prevTwo{i},-1) - var(--c30))"

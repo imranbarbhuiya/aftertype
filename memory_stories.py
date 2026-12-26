@@ -44,7 +44,7 @@ def distance(rows):
     return np.where(match.any(1), 1 + match[:, ::-1].argmax(1), 0)
 
 
-def evaluate(text, count=TEST_STORIES, *, associations=False):
+def evaluate(text, count=TEST_STORIES, *, associations=False, updates=False):
     data = load()
     baseline = deep_stories.load()
     if baseline["words"] != data["words"]:
@@ -62,7 +62,14 @@ def evaluate(text, count=TEST_STORIES, *, associations=False):
         ("Memory 32", data, CONTEXT),
         ("Memory 128", data, HISTORY),
     )
-    if associations:
+    if updates:
+        from story import association, objects
+
+        variants = (
+            ("Associations", association.load(), HISTORY),
+            ("Object memory", objects.load(), HISTORY),
+        )
+    elif associations:
         from story.association import load as load_associations
 
         variants = (variants[-1], ("Associations", load_associations(), HISTORY))
@@ -84,7 +91,9 @@ def evaluate(text, count=TEST_STORIES, *, associations=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
+    version = parser.add_mutually_exclusive_group()
+    version.add_argument("--objects", action="store_true", help="Enable object ownership tracking")
+    version.add_argument(
         "--associations", action="store_true", help="Enable the learned association layer"
     )
     parser.add_argument("--evaluate", action="store_true")
@@ -99,8 +108,12 @@ if __name__ == "__main__":
     parser.add_argument("prompts", nargs="*")
     args = parser.parse_args()
     if args.evaluate:
-        evaluate(corpus(args.corpus)[1], associations=args.associations)
-    if args.associations:
+        evaluate(corpus(args.corpus)[1], associations=args.associations, updates=args.objects)
+    if args.objects:
+        from story import objects
+
+        data = objects.load()
+    elif args.associations:
         from story import association
 
         data = association.load()

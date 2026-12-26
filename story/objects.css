@@ -1,0 +1,24 @@
+.ownership,.trail{display:flex;align-items:center;gap:12px}
+.ownership{background:#f2f6fd;border-radius:10px;padding:11px 14px;flex-wrap:wrap;margin-bottom:14px;color:var(--muted);font-size:14px}
+.ownership .reduce{color:var(--ink);margin-right:2px;order:0}
+.trail{flex-wrap:wrap;gap:6px 10px;counter-reset:item var(--shownItem) older var(--oldestHolder) recent var(--middleHolder) holder var(--latestHolder)}
+.trail b{border-left:1px solid #c4d2e6;padding-left:16px;font-weight:600;color:var(--ink);margin-right:6px}
+.trail b::before{content:counter(item,word)}
+.trail b::first-letter{text-transform:uppercase}
+.trail .oldest::before{content:counter(older,word)}
+.trail .middle::before{content:counter(recent,word)}
+.trail span::after{content:"→";margin-left:10px;color:#65809f}
+.trail strong{color:#126251;background:#d9f1eb;padding:3px 9px;border-radius:6px;font-weight:600}
+.trail strong::before{content:counter(holder,word)}
+.empty,.disabled{display:none}
+@container style(--oldestHolder:0){.trail .oldest{display:none}}
+@container style(--middleHolder:0){.trail .middle{display:none}}
+@container style(--latestHolder:0){.trail{display:none}.empty{display:block}}
+main:has(#updates:not(:checked)) :is(.trail,.empty){display:none}
+main:has(#updates:not(:checked)) .disabled{display:block}
+@media(max-width:550px){
+  .ownership{flex-direction:column;align-items:flex-start;gap:8px;font-size:13px;padding:10px}
+  .trail b{border-left:0;padding-left:0}
+  .trail{gap:5px 7px}
+  .trail span::after{margin-left:7px}
+}
