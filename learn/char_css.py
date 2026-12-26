@@ -215,10 +215,11 @@ def generator(sheet):
             shared=True,
         )
     sheet.typed["prior"] = "integer"
-    sheet.rules.append("@container style(--promptReady:1) and style(--corpusReady:1){")
+    # Hide the output while the readers run, but always define the shift.
+    # Switching this rule on via a style query during overlapping reads
+    # can leave descendants inheriting the unchanged prompt in Chromium.
     sheet.rule(".glyph", out)
     sheet.rule(".advance", advance)
-    sheet.rules.append("}")
 
 
 def compile_css():

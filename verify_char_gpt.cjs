@@ -26,6 +26,15 @@ function read(steps) {
   const states = Array.from(document.querySelectorAll('.frame')).slice(0, steps + 1)
     .map(element => getComputedStyle(element));
   const glyphs = Array.from(document.querySelectorAll('.glyph'), el => getComputedStyle(el));
+  // Every generated character must become the newest input to the next
+  // glyph, including after both font readers have been active together.
+  for (let i = 1; i < glyphs.length; ++i) {
+    const previous = glyphs[i - 1];
+    const expected = vector(previous, 'in', 8).slice(1).concat(number(previous, 'winner'));
+    if (vector(glyphs[i], 'in', 8).some((id, j) => id !== expected[j])) {
+      throw Error('Context failed to advance at character ' + i);
+    }
+  }
   const bars = Array.from(document.querySelectorAll('.chart i'), el =>
     Number(getComputedStyle(el).opacity) > 0);
   if (bars.length !== 33 || bars.some((on, i) => on !== (i <= steps))) {
@@ -134,6 +143,16 @@ async function verify(browser) {
   assert(!isDeepStrictEqual(edited.weights.at(-1), partial.weights.at(-1)), 'Corpus ignored');
   await reset();
   assert(isDeepStrictEqual(await capture('reset corpus', 0), initial), 'Corpus reset failed');
+  // Change the prompt before the sixteen-pass corpus scan has finished.
+  for (const [i, [line, prefix]] of [
+    ['We love cats! We love dogs! We love cats!', 'We love'],
+    ['The kite is blue. A ball is red.', 'The kite'],
+    ['I fed Pip some jam. Pip wanted more.', 'I fed Pi'],
+  ].entries()) {
+    await edit('corpus', line);
+    await edit('prompt', prefix);
+    await capture('overlapping reads ' + (i + 1), 0);
+  }
   assert.deepEqual(requests, [url]);
   return traces;
 }
