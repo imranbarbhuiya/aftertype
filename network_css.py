@@ -2,6 +2,8 @@
 
 from itertools import chain
 
+BLOCK = 128
+
 
 def prop(n):
     return f"var(--{n})"
@@ -28,15 +30,15 @@ def packed_weights(bank, values):
     return "".join(f"--{chr(65 + bank)}{j}:{n};" for j, n in enumerate(packed))
 
 
-def stylesheet(typed, rules):
+def stylesheet(typed, rules, *, local=()):
     registers = [
-        f'@property --{name} {{ syntax:"<{kind}>"; inherits:true; initial-value:0 }}'
+        f'@property --{name} {{ syntax:"<{kind}>"; inherits:{"false" if name in local else "true"}; initial-value:0 }}'
         for name, kind in typed.items()
     ]
     return "\n".join(registers + rules)
 
 
-def network(Q, rules, declare, choices=1, *, exclude=(), adjust=None):
+def network(Q, rules, declare, choices=1, *, exclude=(), lookup=None, sampler=None):
     P = {name: entry["values"] for name, entry in Q.items()}
     BANKS = sum(name.startswith("pair") for name in P)
     T, V, H, D, F = (
@@ -47,17 +49,25 @@ def network(Q, rules, declare, choices=1, *, exclude=(), adjust=None):
         len(P["bias"]),
     )
     C = H * D
-    rules.append("/* One-hot token projections. Only the newest token supplies the query. */")
-    for t in range(T):
-        for i in range(V):
-            rules.append(f"@container style(--c{t}: {i}) {{ .step {{")
-            for key in ("k", "v", "q") if t == T - 1 else ("k", "v"):
-                flat = chain.from_iterable(P[key][i])
-                prefix = key if key == "q" else f"{key}{t}_"
-                rules.append("  " + " ".join(f"--{prefix}{j}:{v};" for j, v in enumerate(flat)))
-            if t == T - 1:
-                rules.append("  " + " ".join(f"--skip{j}:{v};" for j, v in enumerate(P["skip"][i])))
-            rules.append("} }")
+    pack = lookup.PACK if lookup else 3
+    if lookup:
+        rules.extend(lookup.projections(P))
+    else:
+        rules.append("/* One-hot token projections. Only the newest token supplies the query. */")
+        for t in range(T):
+            for i in range(V):
+                rules.append(f"@container style(--c{t}: {i}) {{ .step {{")
+                for key in ("k", "v", "q") if t == T - 1 else ("k", "v"):
+                    flat = chain.from_iterable(P[key][i])
+                    prefix = key if key == "q" else f"{key}{t}_"
+                    rules.append("  " + " ".join(f"--{prefix}{j}:{v};" for j, v in enumerate(flat)))
+                if t == T - 1:
+                    rules.append(
+                        "  " + " ".join(f"--skip{j}:{v};" for j, v in enumerate(P["skip"][i]))
+                    )
+                rules.append("} }")
+    if sampler:
+        sampler.bounds(rules, declare, F)
     rules.append("/* Each nested .step reuses this block. */\n.step {")
     rules.append("  " + " ".join(f"--old{i}:var(--c{i});" for i in range(1, T)))
     rules.append("  /* Softmax over positions, independently per head. */")
@@ -95,7 +105,7 @@ def network(Q, rules, declare, choices=1, *, exclude=(), adjust=None):
     x = [f"x{j}" for j in range(C)]
     for j, col in enumerate(zip(*P["up"])):
         local = " + ".join(
-            f"(mod(round(down,var(--{chr(65 + i)}{j // 3}) / {256 ** (j % 3)},1),256) - 127) * {Q[f'pair{i}']['scale'][j]:.10g}"
+            f"(mod(round(down,var(--{chr(65 + i)}{j // pack}) / {256 ** (j % pack)},1),256) - 127) * {Q[f'pair{i}']['scale'][j]:.10g}"
             for i in range(BANKS)
         )
         rules.append(
@@ -105,24 +115,31 @@ def network(Q, rules, declare, choices=1, *, exclude=(), adjust=None):
             )
         )
     rules.append("  /* Residual readout and deterministic argmax. Ties favor lower token IDs. */")
+    valid = [i for i in range(V) if i not in exclude]
     for j, col in enumerate(zip(*P["down"])):
         terms = []
         for off in range(0, F, 32):
-            name = f"part{j}_{off}"
-            terms.append(name)
             dot = weighted([f"h{i}" for i in range(off, min(off + 32, F))], col[off : off + 32])
-            rules.append(declare(name, f"calc({dot})"))
+            if sampler:
+                # The 48-unit Stories layer fits directly in a single calc().
+                terms.append(f"({dot})")
+            else:
+                name = f"part{j}_{off}"
+                terms.append(prop(name))
+                rules.append(declare(name, f"calc({dot})"))
         skip = weighted(x, [row[j] for row in P["direct"]])
-        delta = adjust(j) if adjust else ""
-        rules.append(
-            declare(
-                f"z{j}",
-                f"calc({P['out'][j]} + ({skip}) * {Q['direct']['scale'][j]:.10g} + ({total(terms)}) * {Q['down']['scale'][j]:.10g}{delta})",
-            )
-        )
+        direct = f"{P['out'][j]} + ({skip}) * {Q['direct']['scale'][j]:.10g}"
+        hidden = f"({' + '.join(terms)}) * {Q['down']['scale'][j]:.10g}"
+        if sampler and j > valid[BLOCK - 1]:
+            ceiling = max(0, max(col)) * Q["down"]["scale"][j]
+            expr = sampler.bounded_score(rules, j, direct, hidden, ceiling)
+        else:
+            delta = sampler.adjust(j) if sampler else ""
+            expr = f"calc({direct} + {hidden}{delta})"
+        rules.append(declare(f"z{j}", expr))
 
     # Bound the number of terms per CSS expression for large vocabularies.
-    def reduce_css(name, values, function):
+    def reduce_css(name, values, function, peak=None):
         def combine(items):
             if function == "calc":
                 return "calc(" + " + ".join(items) + ")"
@@ -131,21 +148,29 @@ def network(Q, rules, declare, choices=1, *, exclude=(), adjust=None):
         if len(values) <= 256:
             return combine(values)
         parts = []
-        for off in range(0, len(values), 128):
+        for off in range(0, len(values), BLOCK):
             part = f"{name}Block{off}"
-            rules.append(declare(part, combine(values[off : off + 128])))
+            expr = combine(values[off : off + BLOCK])
+            if peak and sampler:
+                # Only blocks tied for the maximum can contain the winning ID.
+                expr = f"if(style(--{peak}Block{off}:var(--{peak})):{expr};else:{2 * V})"
+            rules.append(declare(part, expr))
             parts.append(prop(part))
         return combine(parts)
 
     def select(names, peak, result):
-        valid = [i for i in range(V) if i not in exclude]
         rules.append(declare(peak, reduce_css(peak, [prop(names[i]) for i in valid], "max")))
         ids = [f"{i} + {V} * sign(var(--{peak}) - var(--{names[i]}))" for i in valid]
-        rules.append(declare(result, reduce_css(result, ids, "min"), "integer"))
+        if sampler and result == "top1":
+            # Later sampled steps need the maximum score but not its token ID.
+            rules.append("}\n@container not style(--skipTop:1){.step {")
+        rules.append(declare(result, reduce_css(result, ids, "min", peak), "integer"))
 
     select([f"z{i}" for i in range(V)], "best", "winner" if choices == 1 else "top1")
     if choices != 1:
         rules.append(declare("winner", "var(--top1)", "integer"))
+    if sampler:
+        rules.append("}")
     rules.append(
         "}\n.first { /* Only the visible next-token distribution needs a final softmax. */"
     )
@@ -155,8 +180,7 @@ def network(Q, rules, declare, choices=1, *, exclude=(), adjust=None):
     for i in range(V):
         rules.append(declare(f"p{i}", f"calc(var(--w{i}) / var(--den))"))
     if choices > 1:
-        # At the first position only, mask earlier winners and repeat argmax.
-        # Every later step is greedy, regardless of which radio button was used.
+        # Only the first position needs second and third choices.
         rules.append(declare("prob1", "calc(1 / var(--den))"))
         for rank in range(2, choices + 1):
             names = []
