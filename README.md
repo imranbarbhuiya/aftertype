@@ -10,6 +10,8 @@ Explore [seven earlier experiments](#earlier-attempts) on the site or [download 
 
 [Watch the 32-second demo](https://github.com/user-attachments/assets/bf5b9733-025b-4420-8848-9e4b215264fd). The first run forgets the kite. The second practices earlier sentences as it learns. Both runs were captured in offline Chrome, with training pauses shortened and captions and a pointer added in the edit.
 
+https://github.com/user-attachments/assets/bf5b9733-025b-4420-8848-9e4b215264fd
+
 On the homepage, choose **Train** to open [Continual learning](https://aftertype.parbez.me/continual) in desktop Chrome, or download [continual.html](continual.html) for offline use. Each lesson trains the same **1,080-parameter character GPT**. It starts from random weights and carries all of them into the next lesson.
 
 1. Train on `The kite is red.` Leave **Practice the last two** checked.
