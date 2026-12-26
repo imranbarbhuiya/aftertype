@@ -36,7 +36,7 @@ def stylesheet(typed, rules):
     return "\n".join(registers + rules)
 
 
-def network(Q, rules, declare, choices=1, *, exclude=()):
+def network(Q, rules, declare, choices=1, *, exclude=(), adjust=None):
     P = {name: entry["values"] for name, entry in Q.items()}
     BANKS = sum(name.startswith("pair") for name in P)
     T, V, H, D, F = (
@@ -113,10 +113,11 @@ def network(Q, rules, declare, choices=1, *, exclude=()):
             dot = weighted([f"h{i}" for i in range(off, min(off + 32, F))], col[off : off + 32])
             rules.append(declare(name, f"calc({dot})"))
         skip = weighted(x, [row[j] for row in P["direct"]])
+        delta = adjust(j) if adjust else ""
         rules.append(
             declare(
                 f"z{j}",
-                f"calc({P['out'][j]} + ({skip}) * {Q['direct']['scale'][j]:.10g} + ({total(terms)}) * {Q['down']['scale'][j]:.10g})",
+                f"calc({P['out'][j]} + ({skip}) * {Q['direct']['scale'][j]:.10g} + ({total(terms)}) * {Q['down']['scale'][j]:.10g}{delta})",
             )
         )
 

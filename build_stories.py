@@ -20,6 +20,7 @@ from story import (
     PROMPT,
     UNKNOWN,
     VOCAB,
+    sampling,
     wordfont,
 )
 
@@ -64,7 +65,8 @@ def reader():
     yield ".decode{" + "".join(f"--c{i}:var(--slot{i});" for i in range(CONTEXT)) + "}"
 
 
-def css(data):
+def css(data, classic):
+    stop = 2 if classic else 4
     typed = {f"{prefix}{i}": "integer" for prefix in ("slot", "c") for i in range(CONTEXT)}
     typed.update({f"pass{i}": "integer" for i in range(5)})
     typed.update(
@@ -85,25 +87,37 @@ def css(data):
         + "".join(f"--c{i}:var(--old{i + 1});" for i in range(CONTEXT - 1))
         + "--c7:var(--winner);--previous:var(--periods)}",
         f".step{{--periods:calc(var(--previous) + 1 - sign(abs(var(--winner) - {PERIOD})))}}",
-        "@container style(--periods:2){.advance{content-visibility:hidden;display:inline-block;width:0;height:0}.truncated{display:none}}",
+        "@container style(--periods:"
+        + str(stop)
+        + "){.advance{content-visibility:hidden;display:inline-block;width:0;height:0}.truncated{display:none}}",
     ]
     for h in range(4):
         rules.append(f"main:has(#head{h}:checked){{--on{h}:1}}")
     rules.extend(suffix_rules(data["tables"], data["weights"], VOCAB))
-    network(data["weights"], rules, declare, choices=3, exclude=(PAD, UNKNOWN))
-    for i in (2, 3):
+    network(
+        data["weights"],
+        rules,
+        declare,
+        choices=3,
+        exclude=(PAD, UNKNOWN),
+        adjust=None if classic else sampling.adjust,
+    )
+    if not classic:
+        sampling.sampler(rules, declare)
+    for i in range(2 if classic else 1, 4):
         rules.append(f"main:has(#rank{i}:checked) .first{{--winner:var(--top{i})}}")
     return stylesheet(typed, rules)
 
 
-def build(dest):
+def build(dest, *, classic=False):
+    limit = LIMIT if classic else sampling.LONG_LIMIT
     data = checkpoint.read("story/model.json")
     words = data["words"]
     labels = ["·", ".", "?"] + [w.title() if w in PROPER else w for w in words[3:]]
     choices = "".join(
         f'<label style="--id:var(--top{i});--chance:var(--prob{i})">'
         f'<input type="radio" id="rank{i}" name="rank" aria-label="Choice {i}"'
-        + (" checked" if i == 1 else "")
+        + (" checked" if classic and i == 1 else "")
         + '><span class="choice"><b></b><i></i><em></em></span></label>'
         for i in range(1, 4)
     )
@@ -117,15 +131,57 @@ def build(dest):
             f'<label class="head"><span><input type="checkbox" id="head{h}" checked>Head {h + 1}</span>{cells}</label>'
         )
     suffix = '<span class="glyph"></span><span class="truncated" title="Generation limit reached">…</span>'
-    for _ in range(LIMIT - 1):
+    for _ in range(limit - 1):
         suffix = (
             '<span class="glyph"></span><span class="advance"><span class="reveal"><span class="step">'
             + suffix
             + "</span></span></span>"
         )
     count = sum(count_values(x["values"]) for x in data["weights"].values())
+    temps = "".join(
+        f'<label><input type="radio" id="temp{i}" name="temperature" value="{temp}"'
+        + (" checked" if temp == 0.9 else "")
+        + f"><span>{temp or 'Off'}</span></label>"
+        for i, temp in enumerate(sampling.TEMPERATURES)
+    )
     fields = {
-        "MODEL": css(data),
+        "SAMPLING_CSS": "" if classic else Path("story/sampling.css").read_text(),
+        "DEFAULT_SEED": sampling.DEFAULT_SEED,
+        "GATE": "" if classic else '<div class="gate"><div class="entropy">',
+        "END_GATE": "" if classic else "</div></div>",
+        "OPENING": "Tim saw a big" if classic else "Once upon a time there was a little",
+        "LONG": ""
+        if classic
+        else '<label><input type="radio" id="long" name="mode"><span>Four sentences</span></label>',
+        "SETTINGS": ""
+        if classic
+        else Path("story/settings.html.in").read_text().replace("{{TEMPS}}", temps),
+        "CHOICE_TITLE": "<h2>Choose what comes next</h2><p>Pick a word to change the rest of the story.</p>"
+        if classic
+        else (
+            '<div class="select-title"><h2>First prediction</h2><label class="auto">'
+            '<input type="radio" name="rank" id="auto" checked><span>Auto</span></label></div>'
+            "<p>Model probabilities. Pick a rank to lock it.</p>"
+        ),
+        "SHUFFLE": ""
+        if classic
+        else (
+            '<label class="roll"><input type="checkbox" id="shuffle" role="button" aria-label="Shuffle">'
+            '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+            '<path d="M3 6h2c6 0 8 12 14 12h2m-3-3 3 3-3 3M3 18h2c2 0 3.5-1.4 5-3.5M14 9c1.6-2 3-3 5-3h2m-3-3 3 3-3 3"/></svg>Shuffle</label>'
+            '<label class="edit" for="prompt">Edit prompt</label>'
+        ),
+        "EXPLAIN": "The selected rank stays active when you change the opening. Later steps take the highest score and move the context forward by one token."
+        if classic
+        else (
+            "Auto lets the model choose the first token. Selecting a rank overrides that draw until you switch back to Auto. The percentages show the top three model probabilities before sampling. Auto can also pick a word outside those three.</p>"
+            "<p>With temperature off, the highest score wins. Otherwise CSS samples words with more than a tenth of the leading probability. Higher temperatures give alternatives more weight. Shuffle changes the seed. The same prompt, settings and seed reproduce a run.</p>"
+            "<p>Reduce repeats lowers a word’s score if it last followed the same token. The model keeps eight tokens in context, even in four-sentence mode."
+        ),
+        "STORIES_LINK": '<a href="index.html">Stories</a><strong aria-current="page">Two sentences</strong>'
+        if classic
+        else '<strong aria-current="page">Stories</strong>',
+        "MODEL": css(data, classic),
         "READER": "\n".join(reader()),
         "LABELS": " ".join(f'"{w}"' for w in labels),
         "NEXT": " ".join(f'" {w}"' for w in labels[2:]),
@@ -138,7 +194,7 @@ def build(dest):
         "HEADS": "".join(heads),
         "CHOICES": choices,
         "COUNT": f"{count:,}",
-        "LIMIT": LIMIT,
+        "LIMIT": limit,
         "FONT": b64encode(wordfont.build_font(words)).decode("ascii"),
         "PATTERN": PROMPT,
         "MAX_CHARS": MAX_CHARS,
@@ -155,5 +211,8 @@ def build(dest):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", type=Path, default=Path("stories.html"))
-    build(parser.parse_args().out)
+    parser.add_argument("--out", type=Path, help="Only build the current homepage at this path")
+    args = parser.parse_args()
+    build(args.out or Path("index.html"))
+    if not args.out:
+        build(Path("stories.html"), classic=True)

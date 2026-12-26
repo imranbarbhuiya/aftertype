@@ -13,8 +13,17 @@ import numpy as np
 
 import checkpoint
 from sentence.data import lookup
-from story import CONTEXT, LIMIT, MAX_CHARS, ORDERS, PAD, PERIOD, PROMPT, UNKNOWN, VOCAB
+from story import CONTEXT, MAX_CHARS, ORDERS, PAD, PERIOD, PROMPT, UNKNOWN, VOCAB
 from story.data import ROWS, SEED, dataset
+from story.sampling import (
+    DEFAULT_SEED,
+    LONG_LIMIT,
+    MIN_P,
+    MODULUS,
+    MULTIPLIER,
+    PENALTY,
+    TEMPERATURES,
+)
 from train import adam, forward, initialize
 
 MODEL = Path("story/model.json")
@@ -69,22 +78,54 @@ def tokenize(words, prompt):
     return [ids.get(w, UNKNOWN) for w in re.findall(r"[a-z]+|\.", prompt.lower())][-CONTEXT:]
 
 
-def predict(p, tables, words, prompt, rank=1, heads=None):
-    if rank not in (1, 2, 3):
+def predict(
+    p,
+    tables,
+    words,
+    prompt,
+    rank=None,
+    heads=None,
+    *,
+    temperature=0,
+    seed=DEFAULT_SEED,
+    reduce=False,
+    sentences=2,
+    limit=LONG_LIMIT,
+):
+    """Choose a rank at the opening or draw from the model at every step."""
+    if rank not in (None, 1, 2, 3):
         raise ValueError("Choose a rank from 1 to 3")
+    if temperature not in TEMPERATURES or not 1 <= seed < MODULUS:
+        raise ValueError("Invalid temperature or seed")
+    if sentences not in (1, 2, 4):
+        raise ValueError("Generate one, two or four sentences")
     ids = tokenize(words, prompt)
     trace = []
     count = 0
-    for step in range(LIMIT):
+    before = np.full(VOCAB, -1, dtype=int)
+    for step in range(limit):
         x = np.array([([PAD] * CONTEXT + ids)[-CONTEXT:]], dtype=np.int32)
         y, attention = forward(p, x, heads=heads, suffixes=lookup(x, tables, VOCAB))
         scores = y[0].copy()
-        scores[[PAD, UNKNOWN]] = -np.inf
-        winner = int(np.argsort(-scores, kind="stable")[rank - 1 if step == 0 else 0])
+        scores[[PAD, UNKNOWN]] = 0
+        if reduce:
+            scores[before == ids[-1]] *= np.exp(-PENALTY)
+        seed = seed * MULTIPLIER % MODULUS
+        if rank is not None and step == 0:
+            winner = int(np.argsort(-scores, kind="stable")[rank - 1])
+        elif temperature:
+            scores /= scores.max()
+            scores[scores <= MIN_P] = 0
+            cumulative = np.cumsum(scores ** (1 / temperature))
+            winner = int(cumulative.searchsorted(cumulative[-1] * seed / MODULUS, side="right"))
+        else:
+            winner = int(scores.argmax())
         trace.append((winner, y[0], attention[0]))
+        if winner != PERIOD:
+            before[winner] = ids[-1]
         ids.append(winner)
         count += winner == PERIOD
-        if count == 2:
+        if count == sentences:
             break
     return trace
 
@@ -94,7 +135,11 @@ def main():
     parser.add_argument("--train", action="store_true")
     parser.add_argument("--evaluate", action="store_true")
     parser.add_argument("--corpus", help="TinyStoriesV2-GPT4-train.txt or its first 128 MiB")
-    parser.add_argument("--rank", type=int, choices=(1, 2, 3), default=1)
+    parser.add_argument("--rank", type=int, choices=(1, 2, 3), help="Override the first draw")
+    parser.add_argument("--temperature", type=float, choices=TEMPERATURES, default=0)
+    parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
+    parser.add_argument("--reduce-repeats", action="store_true")
+    parser.add_argument("--sentences", type=int, choices=(1, 2, 4), default=2)
     parser.add_argument("prompts", nargs="*")
     args = parser.parse_args()
     if args.train or args.evaluate:
@@ -116,7 +161,18 @@ def main():
     words = data["words"]
     tables = [np.array(t) for t in data["tables"]]
     for prompt in args.prompts:
-        trace = predict(p, tables, words, prompt, args.rank)
+        trace = predict(
+            p,
+            tables,
+            words,
+            prompt,
+            args.rank,
+            temperature=args.temperature,
+            seed=args.seed,
+            reduce=args.reduce_repeats,
+            sentences=args.sentences,
+            limit=LONG_LIMIT,
+        )
         result = "".join(" " + words[w] if w != PERIOD else "." for w, _, _ in trace)
         print(f"{prompt} →{result}")
 

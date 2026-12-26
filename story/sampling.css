@@ -1,0 +1,88 @@
+/* Start from the published example. A click briefly unpauses the clock.
+   random() is stable per element, so mix it with the accumulated ticks. */
+@property --switch{syntax:"<integer>";inherits:true;initial-value:0}
+@property --settled{syntax:"<integer>";inherits:true;initial-value:0}
+@property --ticks{syntax:"<integer>";inherits:true;initial-value:0}
+@property --salt{syntax:"<integer>";inherits:true;initial-value:15437}
+@property --seed{syntax:"<integer>";inherits:true;initial-value:{{DEFAULT_SEED}}}
+@property --selected{syntax:"<integer>";inherits:true;initial-value:0}
+/* When a setting changes, rebuild the continuation one token at a time.
+   This avoids recalculating dozens of complete networks in one frame. */
+@property --controls{syntax:"<integer>";inherits:true;initial-value:0}
+@property --prior{syntax:"<integer>";inherits:true;initial-value:0}
+@property --busy{syntax:"<integer>";inherits:true;initial-value:0}
+.gate{
+  --controls:calc(var(--on0,0) + 2 * var(--on1,0) + 4 * var(--on2,0) + 8 * var(--on3,0)
+    + 16 * sign(var(--penalty,0)) + 32 * var(--level,0) + 128 * var(--locked,0));
+  --prior:var(--controls);
+  --busy:sign(abs(var(--prior) - var(--controls)));
+  --settled:var(--switch);
+  transition:--settled 0s 40ms,--prior 0s 20ms
+}
+@container style(--busy:1){.reveal{display:none}}
+main:has(#shuffle:checked) .gate{--switch:1}
+@keyframes roll{from{--ticks:0}to{--ticks:65519}}
+.entropy{
+  animation:roll 65.52s linear infinite paused;
+  --salt:round(down,random(0,65520),1);
+  --seed:calc({{DEFAULT_SEED}} + sign(var(--ticks)) * (1 + mod(mod(var(--ticks) * 251,65520) * 137 + var(--salt),65520) - {{DEFAULT_SEED}}))
+}
+@container (style(--switch:0) and style(--settled:1)) or (style(--switch:1) and style(--settled:0)){
+  .entropy{animation-play-state:running}
+  .engine{display:none}
+}
+@container style(--periods:2){
+  main:has(#story:checked) .advance{content-visibility:hidden;display:inline-block;width:0;height:0}
+  main:has(#story:checked) .truncated{display:none}
+}
+.roll,.edit{display:flex;align-items:center;justify-content:center;gap:8px;position:absolute;right:3px;top:4px;height:var(--bar);width:134px;font-size:16px;font-weight:600;border-radius:12px;background:var(--blue);color:white}
+.roll:hover,.edit:hover{background:#1339c9}
+.roll svg{width:19px;height:19px}
+.roll input,.temps input,.auto input{position:absolute;opacity:0;width:100%;height:100%;inset:0;margin:0}
+.roll:has(:focus-visible),.temps input:focus-visible+span,.auto input:focus-visible+span{outline:2px solid var(--blue);outline-offset:2px}
+.edit,.workbench:has(#temp0:checked) .roll,.workbench:has(#prompt:is(:focus,:invalid)) :is(.roll,.edit),button{display:none}
+.workbench:has(#temp0:checked) .edit{display:flex}
+.workbench:has(#prompt:is(:focus,:invalid)) button,button:active{display:block;z-index:2}
+.settings,.temps,.temps label,.reduce,.select-title{display:flex;align-items:center}
+.settings{gap:20px;font-size:14px;border-top:1px solid #d6e1f3;padding:14px 0 0}
+.temps{gap:3px;line-height:1.25}
+.temps b{font-weight:500;margin-right:8px}
+.temps label,.auto{position:relative}
+.temps span,.auto span{display:block;padding:6px 12px;border-radius:7px;font-variant-numeric:tabular-nums;color:var(--muted);background:#edf2fa;font-weight:500}
+.temps label:hover span,.auto:hover span{box-shadow:inset 0 0 0 1px #7994d6}
+.temps input:checked+span,.auto input:checked+span{background:#e1eaff;color:#153cda;box-shadow:inset 0 0 0 1px var(--blue)}
+.reduce{gap:7px}
+.reduce input{margin:0;width:16px;height:16px}
+.run{font-variant-numeric:tabular-nums;margin-left:auto;color:var(--muted)}
+.run::after{counter-reset:run var(--seed);content:"Seed " counter(run)}
+main:has(#temp0:checked) .run::after{content:"Greedy"}
+.select-title{justify-content:space-between}
+.auto{font-size:13px}.auto span{padding:4px 11px}
+.choices label{--selected:calc(1 - sign(abs(var(--id) - var(--winner))))}
+@container style(--selected:1){
+  .choice{border-color:var(--blue);background:#e2ebff;box-shadow:inset 0 0 0 .5px var(--blue);color:#153cda}
+  .choice i::before{background:var(--blue)}
+}
+.linebox{min-height:clamp(190px,26vh,250px)}
+main:has(#long:checked) .line{font-size:clamp(33px,3.5vw,44px)}
+@media(max-width:700px){
+  .settings{gap:12px;flex-wrap:wrap;font-size:13px}
+  .temps{flex:1 0 100%}.temps b{margin-right:auto}
+  .temps span{padding:6px 10px}
+  .modes{flex-wrap:wrap;justify-content:center}
+  .modes span{padding:6px 8px}
+  .tools{justify-content:center;gap:10px}
+  .linebox{min-height:160px}
+  main:has(#long:checked) .line{font-size:clamp(27px,6.6vw,36px)}
+}
+@media(max-width:660px){
+  .roll,.edit{width:104px;font-size:15px;gap:5px}.roll svg{width:17px}
+}
+@media(max-width:495px){
+  .modes{display:grid;grid-template-columns:1fr 1fr;width:100%;text-align:center;font-size:13px}
+  .modes span{padding:7px 4px}
+  .linebox{padding:17px 1px}
+}
+@media(max-width:395px){
+  .temps span{padding:6px 8px}
+}

@@ -13,6 +13,7 @@ from sentence.data import lookup, table_keys
 from stories import MODEL, predict, tokenize
 from story import CONTEXT, LIMIT, PAD, PERIOD, UNKNOWN, VOCAB
 from story.data import ROWS, pairs, windows
+from story.sampling import LONG_LIMIT
 
 
 class StoryTests(unittest.TestCase):
@@ -90,8 +91,73 @@ class StoryTests(unittest.TestCase):
         p = self.p.copy()
         p["out"] = np.zeros(VOCAB)
         p["out"][[PAD, UNKNOWN, 8]] = [300, 200, 100]
-        trace = predict(p, self.tables, self.words, "The sun")
-        self.assertEqual([w for w, _, _ in trace], [8] * LIMIT)
+        for cap in (LIMIT, LONG_LIMIT):
+            trace = predict(p, self.tables, self.words, "The sun", limit=cap)
+            self.assertEqual([w for w, _, _ in trace], [8] * cap)
+
+    def test_four_sentences(self):
+        trace = predict(
+            self.p,
+            self.tables,
+            self.words,
+            "Once upon a time there was a little",
+            temperature=0.9,
+            seed=12,
+            sentences=4,
+            reduce=True,
+        )
+        self.assertGreater(len(trace), LIMIT)
+        self.assertEqual(sum(token == PERIOD for token, _, _ in trace), 4)
+        self.assertEqual(trace[-1][0], PERIOD)
+        self.assertEqual([self.words[i] for i, _, _ in trace[:3]], ["dog", "named", "max"])
+
+    def test_draws(self):
+        # Compute the inverse CDF directly from the raw model probabilities.
+        for temp, seed in ((0.6, 1), (0.9, 42), (1.2, 65520)):
+            trace = predict(
+                self.p,
+                self.tables,
+                self.words,
+                "One sunny day",
+                temperature=temp,
+                seed=seed,
+                rank=2,
+            )
+            self.assertEqual(trace[0][0], np.argsort(-trace[0][1])[1])
+            for step, (token, probabilities, _) in enumerate(trace):
+                seed = 251 * seed % 65521
+                if step == 0:
+                    continue
+                eligible = probabilities.copy()
+                eligible[[PAD, UNKNOWN]] = 0
+                eligible[eligible <= eligible.max() / 10] = 0
+                weights = eligible ** (1 / temp)
+                self.assertEqual(
+                    token, np.searchsorted(np.cumsum(weights / weights.sum()), seed / 65521)
+                )
+
+    def test_repeats_cross_the_attention_window(self):
+        def run(reduce):
+            return [
+                w for w, _, _ in predict(self.p, self.tables, self.words, "The sun", reduce=reduce)
+            ]
+
+        plain, reduced = run(False), run(True)
+        self.assertEqual(plain[:8], reduced[:8])
+        self.assertNotEqual(plain, reduced)
+        self.assertEqual([self.words[i] for i in plain[-4:]], ["sky", "was", "blue", "."])
+        self.assertEqual([self.words[i] for i in reduced[-4:]], ["water", "was", "cool", "."])
+
+    def test_invalid_sampling_settings(self):
+        for options in (
+            {"seed": 0},
+            {"seed": 65521},
+            {"temperature": -1},
+            {"sentences": 3},
+            {"rank": 4},
+        ):
+            with self.assertRaises(ValueError):
+                predict(self.p, self.tables, self.words, "One day", **options)
 
 
 if __name__ == "__main__":
