@@ -422,7 +422,11 @@ def evaluate(words, distribution):
 
 
 def run(kind):
-    if kind == "objects":
+    if kind == "experts":
+        import expert_stories as model
+
+        options = {}
+    elif kind == "objects":
         import object_stories as model
 
         options = {}
@@ -447,8 +451,12 @@ def run(kind):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", choices=("memory", "off", "on", "objects", "all"), default="all")
+    parser.add_argument(
+        "--model",
+        choices=("memory", "off", "on", "objects", "experts", "all"),
+        default="all",
+    )
     args = parser.parse_args()
-    for kind in ("memory", "off", "on", "objects"):
+    for kind in ("memory", "off", "on", "objects", "experts"):
         if args.model in (kind, "all"):
             run(kind)

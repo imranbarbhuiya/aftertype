@@ -20,11 +20,14 @@ from story import (
     PROMPT,
     UNKNOWN,
     VOCAB,
+    alternate,
     association,
     association_ui,
     depth,
     depth_css,
     depth_ui,
+    expert_ui,
+    experts,
     long,
     lookup,
     memory,
@@ -127,7 +130,9 @@ def build(
     history=False,
     associations=False,
     updates=False,
+    routed=False,
 ):
+    updates = updates or routed
     associations = associations or updates
     history = history or associations
     deep = deep or history
@@ -142,7 +147,9 @@ def build(
         if classic
         else sampling.LONG_LIMIT
     )
-    if updates:
+    if routed:
+        data = experts.load()
+    elif updates:
         data = objects.load()
     elif history:
         data = association.load() if associations else memory.load()
@@ -283,6 +290,15 @@ def build(
                 )
     if updates:
         object_ui.customize(fields)
+        if routed:
+            expert_ui.customize(fields)
+        else:
+            fields["STORIES_LINK"] = (
+                '<a href="index.html">Stories</a><strong aria-current="page">Objects</strong>'
+            )
+            fields["SAMPLING_CSS"] += (
+                "@media(max-width:390px){nav>*{padding-inline:5px}nav{font-size:12px}}"
+            )
     elif associations:
         association_ui.customize(fields)
         fields["STORIES_LINK"] = (
@@ -300,6 +316,8 @@ def build(
     page = Path("story/page.html.in").read_text()
     for key, value in fields.items():
         page = page.replace("{{" + key + "}}", str(value))
+    if updates:
+        page = alternate.install(page, words)
     if "{{" in page:
         raise ValueError("Missing template value")
     dest.write_text(page)
@@ -326,8 +344,11 @@ if __name__ == "__main__":
     version.add_argument(
         "--objects", action="store_true", help="Build the object memory experiment"
     )
+    version.add_argument("--experts", action="store_true", help="Build the mixture of experts")
     args = parser.parse_args()
-    if args.associations:
+    if args.objects:
+        build(args.out or Path("objects.html"), updates=True)
+    elif args.associations:
         build(args.out or Path("associations.html"), associations=True)
     elif args.memory:
         build(args.out or Path("memory.html"), history=True)
@@ -338,8 +359,9 @@ if __name__ == "__main__":
     elif args.sample:
         build(args.out or Path("sampling.html"))
     else:
-        build(args.out or Path("index.html"), updates=True)
-        if not (args.objects or args.out):
+        build(args.out or Path("index.html"), routed=True)
+        if not (args.experts or args.out):
+            build(Path("objects.html"), updates=True)
             build(Path("associations.html"), associations=True)
             build(Path("memory.html"), history=True)
             build(Path("deep.html"), deep=True)

@@ -44,7 +44,9 @@ def distance(rows):
     return np.where(match.any(1), 1 + match[:, ::-1].argmax(1), 0)
 
 
-def evaluate(text, count=TEST_STORIES, *, associations=False, updates=False):
+def evaluate(
+    text, count=TEST_STORIES, *, associations=False, updates=False, routed=False, ablate=False
+):
     data = load()
     baseline = deep_stories.load()
     if baseline["words"] != data["words"]:
@@ -62,7 +64,14 @@ def evaluate(text, count=TEST_STORIES, *, associations=False, updates=False):
         ("Memory 32", data, CONTEXT),
         ("Memory 128", data, HISTORY),
     )
-    if updates:
+    if routed:
+        from story import experts, objects
+
+        model = experts.load()
+        variants = (("Object memory", objects.load(), HISTORY), ("Experts", model, HISTORY))
+        if ablate:
+            variants += (("Attention only", model, HISTORY), ("Experts only", model, HISTORY))
+    elif updates:
         from story import association, objects
 
         variants = (
@@ -75,11 +84,28 @@ def evaluate(text, count=TEST_STORIES, *, associations=False, updates=False):
         variants = (variants[-1], ("Associations", load_associations(), HISTORY))
     for name, source, window in variants:
         p = checkpoint.decode(source["weights"])
+        if name == "Attention only":
+            for key in p:
+                if key.startswith("contract"):
+                    p[key].fill(0)
+        elif name == "Experts only":
+            p["o2"].fill(0)
         hits, losses = [], []
-        for batch, y in deep_stories.batches(p, rows, valid, window=window):
+        if name == "Experts":
+            from expert_stories import route
+            from story.experts import COUNT
+
+            counts = np.zeros(COUNT, dtype=int)
+        for batch, y, features in deep_stories.batches(
+            p, rows, valid, window=window, features=True
+        ):
+            if name == "Experts":
+                counts += np.bincount(route(p, features), minlength=COUNT)
             truth = batch[:, -1]
             hits.append(y.argmax(1) == truth)
             losses.append(-np.log(y[np.arange(len(batch)), truth]))
+        if name == "Experts":
+            print(f"Expert counts {counts.tolist()}", flush=True)
         hit, loss = np.concatenate(hits), np.concatenate(losses)
         for label, mask in groups.items():
             print(
@@ -92,11 +118,13 @@ def evaluate(text, count=TEST_STORIES, *, associations=False, updates=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     version = parser.add_mutually_exclusive_group()
+    version.add_argument("--experts", action="store_true", help="Run the mixture of experts")
     version.add_argument("--objects", action="store_true", help="Enable object ownership tracking")
     version.add_argument(
         "--associations", action="store_true", help="Enable the learned association layer"
     )
     parser.add_argument("--evaluate", action="store_true")
+    parser.add_argument("--ablate", action="store_true", help="Measure each new branch separately")
     parser.add_argument("--corpus")
     parser.add_argument("--short", action="store_true", help="Limit memory to the latest 32 tokens")
     parser.add_argument("--temperature", type=float, choices=TEMPERATURES, default=0.9)
@@ -107,9 +135,21 @@ if __name__ == "__main__":
     parser.add_argument("--sentences", type=int, choices=(1, 2, 4, 8), default=2)
     parser.add_argument("prompts", nargs="*")
     args = parser.parse_args()
+    if args.ablate and not (args.experts and args.evaluate):
+        parser.error("--ablate requires --experts --evaluate")
     if args.evaluate:
-        evaluate(corpus(args.corpus)[1], associations=args.associations, updates=args.objects)
-    if args.objects:
+        evaluate(
+            corpus(args.corpus)[1],
+            associations=args.associations,
+            updates=args.objects,
+            routed=args.experts,
+            ablate=args.ablate,
+        )
+    if args.experts:
+        from story import experts
+
+        data = experts.load()
+    elif args.objects:
         from story import objects
 
         data = objects.load()

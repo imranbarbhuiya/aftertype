@@ -13,6 +13,7 @@ import numpy as np
 import association_stories
 import checkpoint
 import deep_stories
+import expert_stories
 import long_stories
 import memory_stories
 import object_stories
@@ -92,8 +93,17 @@ def attention_fields(params, ids, trace):
 
 
 def generate(
-    path, sample=False, extended=False, deep=False, history=False, associations=False, updates=False
+    path,
+    sample=False,
+    extended=False,
+    deep=False,
+    history=False,
+    associations=False,
+    updates=False,
+    routed=False,
+    page_path=None,
 ):
+    updates = updates or routed
     associations = associations or updates
     history = history or associations
     # Reuse the page's font, selectors, native input and measurement wrappers.
@@ -115,11 +125,18 @@ def generate(
                 *samples[2:],
             )
         if updates:
-            reference, filename = object_stories, "index.html"
+            reference, filename = object_stories, "objects.html"
             samples = (
                 (object_ui.OPENING, depth.DEFAULT_SEED, 0.9, True, 2),
                 (object_ui.OPENING.replace("Mia gave", "Mia showed"), 42, 0.6, True, 1),
                 *samples[2:],
+            )
+        if routed:
+            reference, filename = expert_stories, "index.html"
+            # Exercise branches not reached by the longer story examples.
+            samples += (
+                ("Lucy wanted to make a cake", 12, 0.6, True, 1),
+                ("Count the flowers", 42, 0.6, True, 1),
             )
     elif deep:
         reference, filename, samples = deep_stories, "deep.html", DEEP_SAMPLES
@@ -134,7 +151,7 @@ def generate(
     extended = extended or deep
     sample = sample or extended
     context = long_stories.CONTEXT if extended else CONTEXT
-    page = Path(filename).read_text()
+    page = Path(page_path or filename).read_text()
     head = page.split("</head>", 1)[0].replace("#prompt", ":is(.probe,#prompt)")
     start = page[page.index('<div class="workbench">') : page.index('<p class="help"')]
     start = start.replace('id="prompt"', 'class="probe" inert').replace(
@@ -171,6 +188,16 @@ def generate(
         if history:
             prefix = ([PAD] * memory.HISTORY + reference.tokenize(words, prompt))[-memory.HISTORY :]
             heads[0].update({f"slot{i}": t for i, t in enumerate(prefix)})
+            if routed:
+                generated = [i for i, _, _ in trace[:-1]]
+                windows = np.lib.stride_tricks.sliding_window_view(
+                    np.asarray(prefix + generated), memory.HISTORY
+                )
+                _, _, _, cross, routes = expert_stories.analyze(params, windows)
+                for k, fields in enumerate(heads):
+                    fields["route"] = routes[k]
+                    for j, values in enumerate(cross[k], depth.CONTEXT - depth.WINDOWS[1]):
+                        fields.update({f"cross{h}_{j}": v for h, v in enumerate(values)})
         content = checks(trace, rank, ids, head_values=heads)
         if deep:
             layers, end_layers = depth_css.layers()
@@ -195,6 +222,8 @@ def generate(
         enable += '<input type="checkbox" id="associations" hidden checked>'
     if updates:
         enable += '<input type="checkbox" id="updates" hidden checked>'
+    if routed:
+        enable += '<input type="checkbox" id="experts" hidden checked>'
     html = f"""{head}
 <style>
 @property --ok {{syntax:"<integer>"; inherits:true; initial-value:0}}
@@ -206,7 +235,7 @@ b::before {{counter-reset:token var(--winner);content:" ✗ " counter(token,word
 </style></head><body><main>{enable}<h1>Story checks</h1>
 <p>Expect {steps} green checks. Each case tests all {memory.HISTORY if history else context} input positions, the
 first 1,026 probabilities and the top three IDs. Each step tests the winner and
-{sum(depth.WINDOWS) * depth.HEADS if deep else context * 4} attention values. Absolute tolerance is 0.00005.</p>
+{(sum(depth.WINDOWS) + routed * depth.WINDOWS[1]) * depth.HEADS if deep else context * 4} attention values. Absolute tolerance is 0.00005.</p>
 {"".join(rows)}</main></body></html>"""
     path.write_text(html)
     print(f"Open {path} in Chrome. Expect {steps} green checks.")
@@ -223,10 +252,14 @@ if __name__ == "__main__":
     version.add_argument("--memory", action="store_true", help="Check the 128-token memory model")
     version.add_argument("--associations", action="store_true", help="Check associative memory")
     version.add_argument("--objects", action="store_true", help="Check ownership changes")
+    version.add_argument("--experts", action="store_true", help="Check the routed model")
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--page", type=Path, help="Page generated with build_stories.py --out")
     args = parser.parse_args()
     label = (
-        "objects"
+        "experts"
+        if args.experts
+        else "objects"
         if args.objects
         else "associations"
         if args.associations
@@ -248,4 +281,6 @@ if __name__ == "__main__":
         args.memory,
         args.associations,
         args.objects,
+        args.experts,
+        page_path=args.page,
     )

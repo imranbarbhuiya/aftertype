@@ -226,6 +226,10 @@ def stories(predict, words):
 def run(kind, details, sample):
     if kind == "deep":
         model, options = deep_stories, {}
+    elif kind == "experts":
+        import expert_stories
+
+        model, options = expert_stories, {}
     elif kind == "objects":
         import object_stories
 
@@ -259,7 +263,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--model",
-        choices=("deep", "off", "memory", "associations", "objects", "all"),
+        choices=("deep", "off", "memory", "associations", "objects", "experts", "all"),
         default="all",
     )
     parser.add_argument(
@@ -267,6 +271,6 @@ if __name__ == "__main__":
     )
     parser.add_argument("--stories", action="store_true", help="Also sample 160 stories per model")
     args = parser.parse_args()
-    for name in ("deep", "off", "memory", "associations", "objects"):
+    for name in ("deep", "off", "memory", "associations", "objects", "experts"):
         if args.model in ("all", name):
             run(name, args.details, args.stories)

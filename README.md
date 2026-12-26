@@ -1,12 +1,95 @@
 # Aftertype
 
-**[Write a story](https://aftertype.parbez.me/) · [Earlier attempts](https://aftertype.parbez.me/attempts)**
+**[Write a story](https://aftertype.parbez.me/) · [Lite](https://aftertype.parbez.me/lite) · [Earlier attempts](https://aftertype.parbez.me/attempts)**
 
-Aftertype runs trained language models in Chrome’s CSS engine. One text field supplies the prompt. CSS computes attention, next-token probabilities and a new draw for each generated word or period. Each demo is a single HTML file you can open offline. There’s no JavaScript, WebAssembly, inference server or separate download for the weights.
+Aftertype runs trained language models in the browser’s CSS engine. In desktop Chrome, type an opening in the text field and press Tab. CSS computes attention, next-token probabilities and a new draw for each generated word or period. Each demo is a single HTML file you can open offline. There’s no JavaScript, WebAssembly, inference server or separate download for the weights.
+
+## How does a million-weight model fit in CSS?
+
+Open [Mixture of experts](https://aftertype.parbez.me/) in desktop Chrome or download [index.html](index.html). This version has **1,315,643 parameters**. Exactly 1,048,576 of them live in 32 feed-forward networks. One network runs per prediction.
+
+Try hovering over different blue words. The number underneath tells you which expert contributed to each prediction. The strip always marks the first one. In the default story, Expert 7 contributes to the prediction of `Ben` (96.6%). Change the second `gave` to `showed` and press Tab to make `Mia` the top prediction (99.3%). Choose **Block 3** to inspect the new attention weights, or turn **Experts** off to run [Object memory](#who-has-the-kite-now) on the same prompt.
+
+### Can I try it on an iPhone?
+
+On a compatible iPhone, open [Stories](https://aftertype.parbez.me/) and tap **Gave** or **Showed**. These buttons supply the opening tokens. The same full model calculates the next word on the phone. It starts with one prediction so you can check the answer quickly. Choose a sentence length to continue.
+
+Choose **Custom** to enter up to six words, one per box, then tap **Generate**. Empty boxes are skipped. A period takes one box and words outside the vocabulary appear as `?`. Longer prompts work in desktop Chrome.
+
+Why separate boxes? In iOS 27.3 Simulator Safari, the blank font measured `now with` as the sum of two individual widths. The desktop reader expects the pair to encode a single number. The simulator also dropped earlier measurements as it stepped through the prompt. The [alternate reader](story/alternate.py) gives each word its own CSS size container so it needs neither cross-space shaping nor timed captures. This reader is available on Stories and [Object memory](https://aftertype.parbez.me/objects). Older experiments can still stall on the same input.
+
+If the full page is too heavy or the browser lacks required CSS features, open [Lite](https://aftertype.parbez.me/lite) directly. Its [compiler](build_lite.py) caches the final 64-number representation and memory adjustments for each of six prompts. The stylesheet runs the trained output layer, computes scores for all 1,023 words and the period, and uses grid order to show the top three. Lite only predicts one token and has no free typing.
+
+### How CSS selects an expert
+
+1. The first two blocks and the 128-token story memory produce a 64-number representation of the current context. The [router](expert_stories.py) chooses an expert from that representation. Identical last words can take different paths depending on what came before them.
+2. A third attention pass forms four fresh queries using that same representation. It reads the last 24 keys and values already stored for Block 2. Each key can include information from eight earlier tokens. This saves a second set of projections and keeps the local attention span at 32 tokens.
+3. The [stylesheet](story/expert_css.py) uses the routing decision inside CSS `if()` to select the coefficients of one **64 → 256 → 64** ReLU network. CSS custom functions multiply groups of 64 inputs by signed integer weights. One shared definition handles the input projection and four more handle the output projection. Each output channel has its own scale.
+4. The model adds both corrections to the original representation before scoring the vocabulary. The older recall, association and ownership layers still use the original representation. The next token starts a new routing decision.
+
+| Component | Parameters |
+| --- | ---: |
+| Frozen Object memory model | 258,812 |
+| New attention query, output and relative position biases | 6,240 |
+| Routing tree with 31 planes and thresholds | 2,015 |
+| 32 feed-forward networks, 32,768 weights each | 1,048,576 |
+| **Total** | **1,315,643** |
+
+The entire bank ships in the file. Each token uses 32,768 of its weights. The other 31 experts supply no terms to that token’s prediction.
+
+### Training the new layers
+
+The [trainer](train_experts.py) starts from the existing quantized story model and leaves its weights fixed. It fits a five-level decision tree to 81,920 contextual states from the training split. Each node splits its states at the median along their leading principal axis. This gives the experts similar amounts of work without assigning them hand-written roles.
+
+The attention and expert weights train together on the same pinned TinyStories sample used by the earlier models. The trainer draws 16 random spans per step for 12,000 steps, each with 160 input positions. Those 30,720,000 positions include repeated draws, story boundaries and unknown targets. The loss excludes boundaries and unknown targets. It includes the original word recall scores. The separate association and ownership adjustments are applied during inference. The saved projections use per-output 8-bit quantization.
+
+### Did the larger model improve?
+
+On the same 169,754 next-token targets from 1,024 held-out TinyStories passages, the new model got **2,988 more correct**. The router used all 32 experts. The least used handled 4,225 predictions and the most used handled 6,001.
+
+| Model | Top choice correct | Accuracy | Perplexity ↓ | Words last seen 33–128 tokens back |
+| --- | ---: | ---: | ---: | ---: |
+| Object memory | 84,506 | 49.781% | 7.8938 | 46.308% |
+| Third attention pass alone | 84,528 | 49.794% | 7.8966 | 45.953% |
+| Experts without the third attention pass | 87,081 | 51.298% | 7.2183 | 47.684% |
+| Both additions | 87,494 | 51.542% | 7.1430 | 47.812% |
+
+The middle rows switch off one contribution at a time after training. Both additions learned together, so these checks measure what the saved model relies on. They do not compare independently trained alternatives.
+
+In [160 sampled stories](compare_memory.py) using the same ten openings, eight seeds and two temperatures, repeated triples appeared in 52 stories, down from 59. Both models mentioned the opening subject after 32 generated tokens in 79 stories. Neither hit the 128-token cap.
+
+### Does it reason better?
+
+The results are mixed. A separate agent wrote [192 new prompts](compare_reasoning.py) before scoring. Each pair changes one fact or swaps roles, except for eight control pairs where the intended answer stays fixed. The model sees only the story prefix. The table counts how often the intended continuation ranked first across the whole vocabulary. Other words may also make sense.
+
+| Test | Object memory | Mixture of experts |
+| --- | ---: | ---: |
+| Physical properties and actions | 2/24 | 2/24 |
+| Cause and effect | 6/24 | 9/24 |
+| Nearby actors and locations | 14/64 | 14/64 |
+| Distant actors and locations | 32/64 | 32/64 |
+| Unchanged-answer controls | 6/16 | 6/16 |
+
+The near and far tests repeat the same scenarios at different distances. The older association layer can help once a clue is far enough back. Both models missed all 32 nearby actor questions. In a separate comparison of just the two intended alternatives, the new model preferred the right one on 30 of the 48 physical and cause-and-effect prompts, up from 28. It got both edits right for 6/24 pairs, up from 4/24.
+
+The [handoff tests](compare_updates.py) slipped from 37/64 to 35/64, including 15/32 pairs with both answers correct, down from 16. The [older association tests](compare_associations.py) fell from 121/160 to 117/160. Both models got 40/96 on the [ownership transfer set](compare_transfer.py). Better next-token accuracy on ordinary text still leaves major gaps in tracking people and their belongings.
+
+### What does Chrome actually run?
+
+In offline Chrome 159 with JavaScript disabled, **203 generated tokens and all 203 routing decisions** matched Python across 44 settings. That run reached 30 experts. All 41 [standalone checks](verify_stories.py) passed, including two short prompts for the remaining routes. Across the 44 settings, maximum absolute error stayed below 0.000011 on 45,144 first-token probabilities and 46,284 attention weights.
+
+Before adding the iPhone controls, both pages completed the same nine-token continuation at temperature 0.9 and seed 27164. I alternated the models in three fresh offline Chrome contexts per model. The edit lowercased the first letter of the prompt, which reruns the reader without changing the input IDs. Times below are medians with ranges, starting at navigation or pressing Tab and ending when the ninth token appeared.
+
+| Model | Uncompressed HTML | Open to completion | Edit to completion |
+| --- | ---: | ---: | ---: |
+| Object memory | 12.24 MB | 6.21 s (5.87–6.52) | 5.68 s (5.64–5.92) |
+| Mixture of experts | 16.81 MB | 7.71 s (6.40–9.10) | 7.37 s (5.92–8.08) |
+
+With the iPhone controls included, the files are 12.25 MB and 16.82 MB respectively. The shared Apple M3 Mac was under heavy load. These paired runs show the added cost on this machine. Times from earlier experiments below used different workloads.
 
 ## Who has the kite now?
 
-Open [Object memory](https://aftertype.parbez.me/) in desktop Chrome or download [index.html](index.html). The model runs locally with **258,812 parameters**.
+Open [Object memory](https://aftertype.parbez.me/objects) in desktop Chrome or download [objects.html](objects.html). The model runs locally with **258,812 parameters**.
 
 > Lily had a kite. Lily gave the kite to Mia. Mia gave the kite to Ben.
 
@@ -39,8 +122,9 @@ The [word groups](story/objects.py) are hand-defined. They include 83 object wor
 | Story memory | 219,123 | 49.777% |
 | Associative memory | 246,505 | 49.789% |
 | Object memory | 258,812 | 49.781% |
+| Mixture of experts | 1,315,643 | 51.542% |
 
-All five rows use the same 169,754 targets from 1,024 held-out TinyStories passages. The latest layer added 12,307 parameters and lost 12 correct predictions overall. Perplexity went from 7.8928 to 7.8938. Across the same 160 sampled stories, 59 repeated a three-token sequence, up from 58. The model still loses the plot.
+All six rows use the same 169,754 targets from 1,024 held-out TinyStories passages. Moving from Associative memory to Object memory added 12,307 parameters and lost 12 correct predictions overall. Perplexity went from 7.8928 to 7.8938. Across the same 160 sampled stories, 59 repeated a three-token sequence, up from 58. The model still loses the plot.
 
 ### Testing changes of owner
 
@@ -309,7 +393,7 @@ In a separate local Chrome 159 run with page scripts and networking disabled, al
 
 The demo can still use substantial browser memory. Try **Next token** for a cheaper preview.
 
-**Hosting note.** The homepage, [Associative memory](https://aftertype.parbez.me/associations), [Story memory](https://aftertype.parbez.me/memory), [Two blocks](https://aftertype.parbez.me/deep), [Sampling](https://aftertype.parbez.me/sampling) and [Long stories](https://aftertype.parbez.me/long) allow HTTP compression. On Cloudflare, a configuration rule disables Real User Monitoring for the exact hostname `aftertype.parbez.me` so the edge does not inject an analytics script. If you host a copy with automatic analytics, disable injection for your hostname or keep `no-transform` on these pages too. The [earlier demos](_headers) still use `no-transform`.
+**Hosting note.** The homepage, [Object memory](https://aftertype.parbez.me/objects), [Associative memory](https://aftertype.parbez.me/associations), [Story memory](https://aftertype.parbez.me/memory), [Two blocks](https://aftertype.parbez.me/deep), [Sampling](https://aftertype.parbez.me/sampling) and [Long stories](https://aftertype.parbez.me/long) allow HTTP compression. On Cloudflare, a configuration rule disables Real User Monitoring for the exact hostname `aftertype.parbez.me` so the edge does not inject an analytics script. If you host a copy with automatic analytics, disable injection for your hostname or keep `no-transform` on these pages too. The [earlier demos](_headers) still use `no-transform`.
 
 ### Two-sentence version
 
@@ -450,6 +534,23 @@ This is a word completer. It can invent spellings and has no sentence context. T
 
 Python is only used for training, compilation and reference checks. Run these commands from the repository root with uv installed. The supplied checkpoints are sufficient to build the model demos. The [archive](attempts.html) and [original prototype](first.html) are static files.
 
+### Mixture of experts
+
+```sh
+uv run --python 3.13 build_stories.py --experts
+uv run --python 3.13 build_lite.py
+uv run --python 3.13 memory_stories.py --experts --evaluate --ablate
+uv run --python 3.13 compare_reasoning.py
+uv run --python 3.13 compare_updates.py --model experts
+uv run --python 3.13 compare_memory.py --model experts --stories
+uv run --python 3.13 test_experts.py
+uv run --python 3.13 verify_stories.py --experts
+```
+
+Open `check-experts.html` in Chrome. Each check covers the selected expert, the generated token and all three attention passes. To predict from another opening, run `uv run --python 3.13 memory_stories.py --experts "Your opening"`. Use `--objects` in place of `--experts` to skip the two new branches.
+
+To retrain on Apple silicon, run `uv run --python 3.13 train_experts.py`, then rebuild. The [checkpoint](story/experts.json) holds the extra tensors and identifies its frozen base by hash. The trainer and evaluator accept `--corpus` for the same pinned TinyStories sample.
+
 ### Object memory
 
 ```sh
@@ -521,7 +622,7 @@ uv run --python 3.13 verify_stories.py --sample
 uv run --python 3.13 verify_stories.py
 ```
 
-The build writes `index.html`, `associations.html`, `memory.html`, `deep.html`, `sampling.html`, `stories.html` and `long.html`. To replay a run, use the seed shown on the page and the same prompt, temperature, length and repeat setting. Add `--rank 1`, `--rank 2` or `--rank 3` for a forced first choice. The CLI assumes all heads are active and prints vocabulary words in lowercase.
+The build writes `index.html`, `objects.html`, `associations.html`, `memory.html`, `deep.html`, `sampling.html`, `stories.html` and `long.html`. To replay a run, use the seed shown on the page and the same prompt, temperature, length and repeat setting. Add `--rank 1`, `--rank 2` or `--rank 3` for a forced first choice. The CLI assumes all heads are active and prints vocabulary words in lowercase.
 
 Open `check-sampling.html` in Chrome for 62 green checks of the eight-token sampler, or `check-stories.html` for 60 checks of the earlier two-sentence version. They cover all eight decoded IDs, the first-step distribution, the top three choices and each step’s winner and attention values.
 
