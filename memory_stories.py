@@ -45,7 +45,7 @@ def distance(rows):
 
 
 def evaluate(
-    text, count=TEST_STORIES, *, associations=False, updates=False, routed=False, ablate=False
+    text, count=TEST_STORIES, *, associations=False, updates=False, routed=False, ablate=False, aligned=False
 ):
     data = load()
     baseline = deep_stories.load()
@@ -64,7 +64,11 @@ def evaluate(
         ("Memory 32", data, CONTEXT),
         ("Memory 128", data, HISTORY),
     )
-    if routed:
+    if aligned:
+        from story import experts, roles
+
+        variants = (("Experts", experts.load(), HISTORY), ("Roles", roles.load(), HISTORY))
+    elif routed:
         from story import experts, objects
 
         model = experts.load()
@@ -118,6 +122,7 @@ def evaluate(
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     version = parser.add_mutually_exclusive_group()
+    version.add_argument("--roles", action="store_true", help="Enable actor and place retrieval")
     version.add_argument("--experts", action="store_true", help="Run the mixture of experts")
     version.add_argument("--objects", action="store_true", help="Enable object ownership tracking")
     version.add_argument(
@@ -143,9 +148,14 @@ if __name__ == "__main__":
             associations=args.associations,
             updates=args.objects,
             routed=args.experts,
+            aligned=args.roles,
             ablate=args.ablate,
         )
-    if args.experts:
+    if args.roles:
+        from story import roles
+
+        data = roles.load()
+    elif args.experts:
         from story import experts
 
         data = experts.load()

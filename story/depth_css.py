@@ -12,6 +12,7 @@ from story import (
     expert_css,
     memory_css,
     object_css,
+    role_css,
     sampling,
 )
 from story.depth import (
@@ -109,6 +110,9 @@ def network(weights, words, rules, declare, typed, local):
     if objects:
         roles = object_css.stream(weights, words, rules, typed, local)
         object_css.trail(roles, rules, typed)
+    aligned = "roleInput" in weights
+    if aligned:
+        answers = role_css.cache(words, rules, typed, local)
     if memory:
         memory_css.cache(weights, words, rules, typed, local)
     # Keep the opening probabilities unchanged. Later draws can discourage
@@ -207,6 +211,9 @@ def network(weights, words, rules, declare, typed, local):
         association_css.retrieve(weights, var, linear)
     if objects:
         object_css.read(weights, roles, var, linear)
+    if aligned:
+        role_css.retrieve(weights, var)
+        role_css.ceiling(VOCAB, var)
     output = "final"
     if experts:
         rules.append("} @container style(--routed:1){.step{")
@@ -227,8 +234,9 @@ def network(weights, words, rules, declare, typed, local):
         scale = weights["read"]["scale"][i]
         bias = weights["bias"]["values"][i]
         change = sampling.adjust(i, CONTEXT - 1)
-        if objects:
-            change += object_css.adjust(i, roles[i])
+        correction = object_css.adjust(i, roles[i]) if objects else ""
+        if not aligned:
+            change += correction
         if i in sampling.EMIT:
             diff = (
                 f"abs(var(--prevOne{i},-1) - var(--c31)) + abs(var(--prevTwo{i},-1) - var(--c30))"
@@ -239,6 +247,8 @@ def network(weights, words, rules, declare, typed, local):
             change += f" - {active} * {TRIPLE_COST} * (1 - sign({diff}))"
         if words[i] in NAMES:
             change += f" - var(--nameCost,0) * (1 - sign(var(--seen{i},0)))"
+        if aligned:
+            costs, change = change, correction
         if "gate" in weights and i >= 3:
             age = f"var(--length) - var(--seen{i},-100)"
             recall = weights["recall"]["values"][i - 3]
@@ -251,6 +261,11 @@ def network(weights, words, rules, declare, typed, local):
             else:
                 change += f" + var(--boost) * {recall} * clamp(0,{CONTEXT} - ({age}),1)"
             change += f" + {recent} * clamp(0,4 - ({age}),1)"
-        var(f"z{i}", f"calc({bias} + ({expr}) * {scale:.10g}{change})")
+        score = f"calc({bias} + ({expr}) * {scale:.10g}{change})"
+        if aligned:
+            var(f"raw{i}", score)
+            lift = role_css.adjust(i) if i in answers else ""
+            score = f"calc(var(--raw{i}){lift}{costs})"
+        var(f"z{i}", score)
     valid = [i for i in range(VOCAB) if i not in (PAD, UNKNOWN)]
     readout(rules, declare, VOCAB, valid, 3, sampling)

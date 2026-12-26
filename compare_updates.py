@@ -209,7 +209,11 @@ def score(probs, targets):
 
 
 def run(kind):
-    if kind == "experts":
+    if kind == "roles":
+        import role_stories as model
+
+        options = {}
+    elif kind == "experts":
         import expert_stories as model
 
         options = {}
@@ -258,9 +262,9 @@ def run(kind):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--model", choices=("baseline", "off", "on", "experts", "all"), default="all"
+        "--model", choices=("baseline", "off", "on", "experts", "roles", "all"), default="all"
     )
     args = parser.parse_args()
-    for kind in ("baseline", "off", "on", "experts"):
+    for kind in ("baseline", "off", "on", "experts", "roles"):
         if args.model in ("all", kind):
             run(kind)

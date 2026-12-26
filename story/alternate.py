@@ -10,17 +10,25 @@ START = ("Once", "upon", "a", "time", "there", "was")
 TOUCH = "(-webkit-touch-callout:none) or (-webkit-nbsp-mode:space)"
 
 
-def presets(words):
+def presets(words, examples=None):
     """Only supply input IDs. The same network computes every continuation."""
     ids = {word: i for i, word in enumerate(words)}
     ids["."] = PERIOD
-    tokens = re.findall(r"[a-z]+|\.", object_ui.OPENING.lower())
+    first, second = examples[:2] if examples else (
+        object_ui.OPENING, object_ui.OPENING.replace("Mia gave", "Mia showed")
+    )
+    tokens = re.findall(r"[a-z]+|\.", first.lower())
+    other = re.findall(r"[a-z]+|\.", second.lower())
     start = memory.HISTORY - len(tokens)
     values = "".join(f"--slot{i}:{ids[w]};" for i, w in enumerate(tokens, start))
-    edit = start + tokens.index("gave", tokens.index("gave") + 1)
+    edits = ";".join(
+        f"--slot{i}:{ids[b]}"
+        for i, (a, b) in enumerate(zip(tokens, other, strict=True), start)
+        if a != b
+    )
     return (
         ".story-app:not(:has(#custom:checked)) .capture{" + values + "}"
-        f".story-app:has(#showed:checked) .capture{{--slot{edit}:{ids['showed']}}}"
+        f".story-app:has(#showed:checked) .capture{{{edits}}}"
     )
 
 
@@ -62,12 +70,12 @@ def fields():
     return "".join(controls), "</div>" * (2 * len(START)), props, rules
 
 
-def install(page, words):
+def install(page, words, examples=None):
     inputs, close, props, rules = fields()
     css = Path("story/alternate.css").read_text()
     reset = "".join(f"--slot{i}:initial;" for i in range(memory.HISTORY))
     css = css.replace("/* fields */", "\n".join(props)).replace("/* webkit */", TOUCH)
-    css = css.replace("/* slots */", reset).replace("/* prompts */", presets(words))
+    css = css.replace("/* slots */", reset).replace("/* prompts */", presets(words, examples))
     css = css.replace("/* widths */", "\n".join(rules))
     # Keep the same checked radio on load. Its label and limit match the
     # platform default. The other lengths remain available on both paths.
@@ -84,6 +92,10 @@ def install(page, words):
     page = page.replace(".modes input:checked+span", ".modes input:checked~span")
     page = page.replace(".modes input:focus-visible+span", ".modes input:focus-visible~span")
     before = Path("story/alternate.html.in").read_text() + inputs
+    if examples:
+        _, _, a, b, hint = examples
+        before = before.replace(">Gave<", f">{a}<").replace(">Showed<", f">{b}<")
+        before = re.sub(r'(<p class="hint">).*?(</p>)', rf"\g<1>{hint}\g<2>", before)
     after = close + "</div></div>\n"
     return (
         page.replace("</head>", f"<style>\n{css}</style>\n</head>")
