@@ -12,7 +12,7 @@ import numpy as np
 
 import role_stories
 from role_stories import tokenize
-from story import roles
+from story import events, roles
 from story.events import (
     ACTOR,
     CAPACITY,
@@ -28,16 +28,13 @@ from story.events import (
     PASS,
     PERSON,
     PREVIOUS,
-    READ,
     RECEIVER,
     RETURN,
     SCALE,
     SHOW,
     SPAN,
-    TAGS,
     TAKE,
     VERB,
-    WRITE,
     load,
     tags,
 )
@@ -67,14 +64,21 @@ def vocabulary():
     return np.array(tags(roles.load()["words"]), dtype=int)
 
 
-def classify(p, classes, write):
+def classify(p, classes, write, *, spec=events, prefix="event"):
     """Sum class vectors inside a clause and add the final tag or a boundary."""
-    allowed = WRITE if write else READ
+    allowed = spec.WRITE if write else spec.READ
     final = 0 if write else classes[:, -1]
-    h = p["eventIn"][classes].sum(1) + p["eventIn"][TAGS + final] + p["eventBias"]
-    before = np.maximum.accumulate(classes >= VERB, axis=1) == 0
-    h += np.any((classes == PERSON) & before, axis=1)[:, None] * p["eventIn"][-1]
-    logits = np.maximum(0, h) @ p["eventOut"] + p["eventBase"]
+    h = (
+        p[prefix + "In"][classes].sum(1)
+        + p[prefix + "In"][spec.TAGS + final]
+        + p[prefix + "Bias"]
+    )
+    before = np.maximum.accumulate(classes >= spec.VERB, axis=1) == 0
+    h += (
+        np.any((classes == spec.PERSON) & before, axis=1)[:, None]
+        * p[prefix + "In"][-1]
+    )
+    logits = np.maximum(0, h) @ p[prefix + "Out"] + p[prefix + "Base"]
     scores = np.floor(logits[:, allowed] * SCALE + 0.5)
     if not write:
         scores[:, 0] += SCALE

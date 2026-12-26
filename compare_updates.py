@@ -209,7 +209,11 @@ def score(probs, targets):
 
 
 def run(kind):
-    if kind == "events":
+    if kind == "spatial":
+        import spatial_stories as model
+
+        options = {}
+    elif kind == "events":
         import event_stories as model
 
         options = {}
@@ -266,9 +270,9 @@ def run(kind):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--model", choices=("baseline", "off", "on", "experts", "roles", "events", "all"), default="all"
+        "--model", choices=("baseline", "off", "on", "experts", "roles", "events", "spatial", "all"), default="all"
     )
     args = parser.parse_args()
-    for kind in ("baseline", "off", "on", "experts", "roles", "events"):
+    for kind in ("baseline", "off", "on", "experts", "roles", "events", "spatial"):
         if args.model in ("all", kind):
             run(kind)

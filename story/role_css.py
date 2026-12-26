@@ -68,7 +68,7 @@ def query(weights, var):
         var(f"rs{j}", f"round(nearest,({bias} + {scale:.12g} * ({dot})) * {SCALE},1)")
 
 
-def retrieve(weights, var, *, replay=False):
+def retrieve(weights, var, *, priority=None):
     """Max over query words, then over signed offsets, then over answer positions."""
     for age in range(1, HISTORY + 1):
         mark = f"var(--markA{age})"
@@ -132,7 +132,7 @@ def retrieve(weights, var, *, replay=False):
         kind_at.append(f"style(--roleAge:{age}):var(--rt{age});")
     var("roleAnswer", f"if({''.join(pick)}else:0)", shared=True)
     var("roleKind", f"if({''.join(kind_at)}else:0)")
-    precedence = "not style(--eventAnswer:0):0;" if replay else ""
+    precedence = f"not style(--{priority}:0):0;" if priority else ""
     var(
         "roleCredit",
         f"if({precedence}style(--activeOwner:0) or style(--lift0:0) or style(--roleKind:{PLACE}):var(--roleGain);"

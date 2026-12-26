@@ -1,6 +1,7 @@
 """Compile the event encoder, rolling log and chronological replay to CSS."""
 
 from network_css import weighted
+from story import events
 from story.depth import CONTEXT
 from story.events import (
     ACTOR,
@@ -16,7 +17,6 @@ from story.events import (
     OBTAIN,
     PASS,
     PREVIOUS,
-    READ,
     RECEIVER,
     RETURN,
     SCALE,
@@ -25,7 +25,6 @@ from story.events import (
     TAGS,
     TAKE,
     VERB,
-    WRITE,
     tags,
 )
 from story.memory import EARLIER
@@ -35,24 +34,23 @@ def select(cases, default=0):
     return "if(" + "".join(f"{cond}:{v};" for cond, v in cases) + f"else:{default})"
 
 
-def score(weights, names, write, put):
+def score(weights, names, write, put, *, spec=events, key="event", stem="ev", scope=""):
     """Shared ReLU layer. A delimiter chooses writes, an unfinished phrase chooses reads."""
-    inp = weights["eventIn"]
-    prefix = "put" if write else "get"
+    inp = weights[key + "In"]
+    prefix = scope + ("put" if write else "get")
     for j, scale in enumerate(inp["scale"]):
-        bias = weights["eventBias"]["values"][j]
-        end = inp["values"][TAGS][j] if write else f"var(--evEnd{j})"
+        bias = weights[key + "Bias"]["values"][j]
+        end = inp["values"][spec.TAGS][j] if write else f"var(--{stem}End{j})"
         extra = inp["values"][-1][j]
-        terms = (
-            f"var(--evSum{j}{names}) + {end} + {extra} * sign(var(--evActor{names}))"
-        )
+        terms = f"var(--{stem}Sum{j}{names}) + {end} + {extra} * sign(var(--{stem}Actor{names}))"
         put(f"{prefix}H{j}", f"max(0,{bias} + {scale:.12g} * ({terms}))", "number")
-    out = weights["eventOut"]
-    allowed = WRITE if write else READ
+    out = weights[key + "Out"]
+    allowed = spec.WRITE if write else spec.READ
     for k in allowed:
-        bias, scale = weights["eventBase"]["values"][k], out["scale"][k]
+        bias, scale = weights[key + "Base"]["values"][k], out["scale"][k]
         dot = weighted(
-            [f"{prefix}H{j}" for j in range(HIDDEN)], [row[k] for row in out["values"]]
+            [f"{prefix}H{j}" for j in range(spec.HIDDEN)],
+            [row[k] for row in out["values"]],
         )
         margin = SCALE if not k and not write else 0
         put(
@@ -322,5 +320,5 @@ def retrieve(weights, var):
     )
 
 
-def adjust(i):
-    return f" + if(style(--eventAnswer:{i}):min({MAX_GAIN},var(--roleLimit) - var(--raw{i}));else:0)"
+def adjust(i, answer="eventAnswer"):
+    return f" + if(style(--{answer}:{i}):min({MAX_GAIN},var(--roleLimit) - var(--raw{i}));else:0)"

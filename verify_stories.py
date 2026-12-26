@@ -19,6 +19,7 @@ import long_stories
 import memory_stories
 import object_stories
 import role_stories
+import spatial_stories
 import stories
 from story import (
     CONTEXT,
@@ -34,6 +35,7 @@ from story import (
     memory_ui,
     object_ui,
     role_ui,
+    spatial_ui,
 )
 from story.sampling import LONG_LIMIT, PENALTY
 from verify_sentences import checks
@@ -108,7 +110,9 @@ def generate(
     page_path=None,
     aligned=False,
     replay=False,
+    locations=False,
 ):
+    replay = replay or locations
     aligned = aligned or replay
     routed = routed or aligned
     updates = updates or routed
@@ -158,7 +162,7 @@ def generate(
                 *samples,
             )
         if replay:
-            reference, filename = event_stories, "index.html"
+            reference, filename = event_stories, "events.html"
             story = event_ui.OPENING.rsplit(".", 1)[0] + ". "
             samples = (
                 (event_ui.OPENING, depth.DEFAULT_SEED, 0.6, True, 2),
@@ -171,6 +175,27 @@ def generate(
                 ("Lily had a drum. Lily gave it to Tom. He did not give it back. The drum was with", 42, 0.6, True, 1),
                 *samples[:2],
                 *samples[4:6],
+            )
+        if locations:
+            reference, filename = spatial_stories, "index.html"
+            inside = spatial_ui.OPENING.replace("now at", "still inside")
+            carry = "Mia put a key in a box. Tom took the box to the kitchen. "
+            chain = (
+                "A coin was in a cup. The cup was in a box. The box was in a bag. "
+                "The bag was in a basket. Ben took the basket. He went to the park. "
+            )
+            samples = (
+                (spatial_ui.OPENING, depth.DEFAULT_SEED, 0.6, True, 2),
+                (spatial_ui.OTHER, depth.DEFAULT_SEED, 0.6, True, 1),
+                (inside, 42, 0.9, True, 1),
+                (carry + "He left it there. He went to the beach. The key was now in the", 12, 0.6, True, 1),
+                (carry + "Tom gave it to Ann. She ran to the garden. The key was now in the", 12, 0.6, True, 1),
+                (chain + "It was a nice day. " * 9 + "The coin was now at the", 12, 0.6, False, 1),
+                ("Ben went to the store. He did not go to the park. Ben was still at the", 42, 0.6, True, 1),
+                ("The box was in the bag. The bag was in the box. The box was now at the", 42, 0.6, True, 1),
+                ("Ben took it to Ann. Ben was now at the", 42, 0.6, True, 1),
+                samples[0],
+                samples[7],
             )
     elif deep:
         reference, filename, samples = deep_stories, "deep.html", DEEP_SAMPLES
@@ -232,7 +257,12 @@ def generate(
                     answers, ages, _ = role_stories.retrieve(params, windows)
                 if replay:
                     people, modes, trails = event_stories.retrieve(params, windows)
+                if locations:
+                    places, operations, paths = spatial_stories.retrieve(params, windows)
                 for k, fields in enumerate(heads):
+                    if locations:
+                        fields.update(spatialMode=operations[k], spatialAnswer=places[k])
+                        fields.update({f"spatialPath{j}": v for j, v in enumerate(paths[k])})
                     if replay:
                         fields.update(eventMode=modes[k], eventAnswer=people[k])
                         fields.update({f"eventTrail{j}": v for j, v in enumerate(trails[k, ::-1])})
@@ -271,6 +301,8 @@ def generate(
         enable += '<input type="checkbox" id="roles" hidden checked>'
     if replay:
         enable += '<input type="checkbox" id="events" hidden checked>'
+    if locations:
+        enable += '<input type="checkbox" id="spatial" hidden checked>'
     html = f"""{head}
 <style>
 @property --ok {{syntax:"<integer>"; inherits:true; initial-value:0}}
@@ -299,6 +331,7 @@ if __name__ == "__main__":
     version.add_argument("--memory", action="store_true", help="Check the 128-token memory model")
     version.add_argument("--associations", action="store_true", help="Check associative memory")
     version.add_argument("--objects", action="store_true", help="Check ownership changes")
+    version.add_argument("--spatial", action="store_true", help="Check the location graph")
     version.add_argument("--events", action="store_true", help="Check the event log and returns")
     version.add_argument("--roles", action="store_true", help="Check actor and place retrieval")
     version.add_argument("--experts", action="store_true", help="Check the routed model")
@@ -306,7 +339,9 @@ if __name__ == "__main__":
     parser.add_argument("--page", type=Path, help="Page generated with build_stories.py --out")
     args = parser.parse_args()
     label = (
-        "events"
+        "spatial"
+        if args.spatial
+        else "events"
         if args.events
         else "roles"
         if args.roles
@@ -338,4 +373,5 @@ if __name__ == "__main__":
         page_path=args.page,
         aligned=args.roles,
         replay=args.events,
+        locations=args.spatial,
     )
