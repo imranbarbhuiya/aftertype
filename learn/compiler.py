@@ -27,9 +27,9 @@ def columns(rows):
     return list(zip(*rows, strict=True))
 
 
-def matrices():
+def matrices(shapes=SHAPES):
     ids = (f"w{i}" for i in count())
-    return tuple([[next(ids) for _ in range(n)] for _ in range(m)] for m, n in SHAPES)
+    return tuple([[next(ids) for _ in range(n)] for _ in range(m)] for m, n in shapes)
 
 
 class Sheet:
@@ -133,14 +133,14 @@ class Graph:
             self.inputs[s].append(f"({prop(p)} - {hot}) / {size}")
         return self.value(f"calc({prop(peak)} - {prop(chosen)} + log({prop(denom)}))")
 
-    def gradients(self):
+    def gradients(self, parameters=PARAMETERS):
         # CSS resolves dependencies by name. All paths must end in an actual
         # gradient definition, including every trainable embedding and matrix.
         for x, terms in self.inputs.items():
             self.sheet.put(
                 self.backward, "calc(" + " + ".join(terms) + ")", self.grad(x)
             )
-        assert all(f"w{i}" in self.inputs for i in range(PARAMETERS))
+        assert all(f"w{i}" in self.inputs for i in range(parameters))
 
 
 def projections(graph):
@@ -186,10 +186,10 @@ def batch(sheet):
     return graph
 
 
-def adam(sheet):
+def adam(sheet, parameters=PARAMETERS):
     """Write into fresh properties, then commit the entire vector on a child."""
     updates, commit = [], []
-    for i in range(PARAMETERS):
+    for i in range(parameters):
         w, m, v, g = [f"var(--{key}{i})" for key in "wmvg"]
         # Keep small second moments away from zero when WebKit serializes
         # computed values. Scale the first moment and epsilon by 10^6 and
@@ -213,7 +213,11 @@ def computation(sheet):
         )
     sheet.rules.append(".engine{--rate:.055}")
     graph = batch(sheet)
-    updates, commit = adam(sheet)
+    update_rules(sheet, graph, PARAMETERS, STEPS)
+
+
+def update_rules(sheet, graph, parameters, steps):
+    updates, commit = adam(sheet, parameters)
     # Descendants beyond the requested step just pass through the last state.
     for cls, declarations in [
         ("loss", graph.forward),
@@ -221,20 +225,20 @@ def computation(sheet):
         ("commit", commit),
     ]:
         arms = [
-            f"form:has(#s{n}:checked) .{cls}{n}" for n in STEPS if n or cls == "loss"
+            f"form:has(#s{n}:checked) .{cls}{n}" for n in steps if n or cls == "loss"
         ]
         sheet.rule(",\n".join(arms), declarations)
 
 
-def frames():
+def frames(steps=STEPS):
     start, close = [], []
-    for i in range(STEPS[-1] + 1):
-        forward = " ".join(f"loss{n}" for n in STEPS if i <= n)
-        backward = " ".join(f"back{n}" for n in STEPS if i < n)
+    for i in range(steps[-1] + 1):
+        forward = " ".join(f"loss{n}" for n in steps if i <= n)
+        backward = " ".join(f"back{n}" for n in steps if i < n)
         start.append(f'<div class="frame f{i} {forward} {backward}">')
         close.append("</div>")
-        if i < STEPS[-1]:
-            commit = " ".join(f"commit{n}" for n in STEPS if i < n)
+        if i < steps[-1]:
+            commit = " ".join(f"commit{n}" for n in steps if i < n)
             start.append(f'<div class="{commit}">')
             close.append("</div>")
     return "\n".join(start), "".join(close)

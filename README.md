@@ -1,8 +1,34 @@
 # Aftertype
 
-**[Write a story](https://aftertype.parbez.me/) · [Train a model](https://aftertype.parbez.me/train) · [Lite](https://aftertype.parbez.me/lite) · [Earlier attempts](https://aftertype.parbez.me/attempts)**
+**[Write a story](https://aftertype.parbez.me/) · [Train a character GPT](https://aftertype.parbez.me/char) · [Train on names](https://aftertype.parbez.me/train) · [Lite](https://aftertype.parbez.me/lite) · [Earlier attempts](https://aftertype.parbez.me/attempts)**
 
 Aftertype runs trained language models in the browser’s CSS engine. In desktop Chrome, type an opening in the text field and press Tab. CSS computes attention, next-token probabilities and a new draw for each generated word or period. Each demo is a single HTML file you can open offline. There’s no JavaScript, WebAssembly, inference server or separate download for the weights.
+
+## Can CSS train a GPT on a sentence you type?
+
+Open [Character GPT](https://aftertype.parbez.me/char) in desktop Chrome, or save [char.html](char.html) and disconnect. It starts with **1,080 randomly initialized parameters**. The stylesheet trains a small causal transformer on your text, then generates 24 characters one at a time. All the math runs in CSS, including backpropagation and Adam.
+
+1. Leave the seed at 11 and the prompt at `The kite`. At step 0 the model misses all 32 characters in the training line.
+2. Choose **Train 32 steps**. Watch the guesses change as the loss drops. The completion becomes `the kite is red. a ball is blue.` The blue text comes from feeding each prediction back into the next step.
+3. Change the training line to `The kite is blue. A ball is red.` and press Tab. With the same prompt and initial weights, the colors in the output reverse.
+4. Try `We love cats! We love dogs! We love cats!` and prompt `We love`. With the same trained weights, changing temperature from Off to 1.0 makes the second animal switch from cats to dogs.
+
+On an Apple M3 Mac, a run from step 0 to step 32 took about six seconds in an already open Chrome tab. The page can pause during each group of updates. The green letters show where the model predicted the right character **given the actual preceding text**. Both kite examples reached 32/32. That measures memorization of one line. When a prefix has several possible endings, even a good fit can miss some letters. The model knows no English before training, has no end token, and keeps generating past the end of a short example.
+
+### How do the characters get into CSS?
+
+The [input reader](learn/char_input.py) builds an invisible OpenType font. When you leave a field, a sequence of font features selects three characters at a time. Their combined width encodes three base-32 digits. CSS measures the width in units of a reference glyph, extracts the IDs with `round()` and `mod()`, and holds each group using delayed transitions. The training line and the prompt have separate readers. Editing the prompt leaves the training weights alone.
+
+The limit is 48 training characters and eight prompt characters. English letters are folded to lowercase. Spaces, periods, commas, straight apostrophes and exclamation marks have their own IDs. Zero is reserved for padding. If the colored letters disagree with what you typed, try Chrome at 100% zoom. Safari offers preset lines and prompts because WebKit has trouble retaining successive font measurements. Those menus supply character IDs and use the same training rules.
+
+### What runs on the page?
+
+- The [builder](build_char_gpt.py) embeds four reproducible random starting vectors. Each character in the line becomes a next-character prediction task. Up to eight earlier characters feed a single attention head with learned relative keys, followed by a 16-unit feed-forward layer. The block uses residual connections, RMS normalization and SiLU.
+- The [compiler](learn/char_css.py) emits both the forward formulas and their derivatives. CSS evaluates mean cross-entropy on the non-padding targets, adds the gradients from all the examples and applies full-batch Adam with a learning rate of 0.055. Nested elements pass the updated weights and moments to the next step. Short CSS delays every four steps give the browser a chance to paint intermediate predictions.
+- A separate chain of 24 elements runs the trained model. Each element shifts its chosen character into the next eight-character window. Temperature Off takes the largest logit. Sampling uses a fixed random sequence and keeps characters with more than 5% of the most likely character’s probability.
+- Chrome 159 with scripts and networking disabled matched all 216 generated character IDs in nine checks against [NumPy](learn/char_model.py). The largest absolute weight difference over those runs was 0.000267. Comparing gradients at the browser’s own weights gave a maximum absolute difference below 0.000046. The [numerical tests](test_char_gpt.py) also check every parameter against finite differences.
+
+See [Build and verify](#character-gpt) for the commands.
 
 ## Can a stylesheet train a model?
 
@@ -719,7 +745,17 @@ This is a word completer. It can invent spellings and has no sentence context. T
 
 Python is only used for training, compilation and reference checks. Run these commands from the repository root with uv installed. The supplied checkpoints are sufficient to build the model demos. The [archive](attempts.html) and [original prototype](first.html) are static files.
 
-### In-browser training
+### Character GPT
+
+To reproduce the checks, use Python through uv, plus Chrome and an existing Playwright installation for the [browser test](verify_char_gpt.cjs). Set `PLAYWRIGHT_PATH` to the absolute path of the Playwright package if needed.
+
+```sh
+uv run --python 3.13 build_char_gpt.py
+uv run --python 3.13 test_char_gpt.py
+node verify_char_gpt.cjs char.html
+```
+
+### In-browser training on names
 
 ```sh
 uv run --python 3.13 build_learning.py
